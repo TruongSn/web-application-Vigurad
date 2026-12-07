@@ -19,6 +19,9 @@ One Free Render Web Service builds the root [Dockerfile](../Dockerfile): Node 24
 | `ALLOWED_ORIGINS` | Empty; production rejects a nonempty CORS allowlist |
 | `RESEARCH_ARTIFACT_PATH` | Empty; no approved public release |
 | Provider/model keys | None; no live inference enabled |
+| `SMISHX_WORKER_URL`, `SMISHX_WORKER_TOKEN` | Unset by default (engine stays not-ready). Optional, server-only: the separately-run SmishX worker; https required off-host, never in the image or Git. See [ML_INTEGRATION](ML_INTEGRATION.md#p6b--smishx-worker-adapter) |
+| `SMISHX_RECORDED_RUNS_PATH` | Unset by default. Optional directory of reviewed recorded runs for replay (e.g. `backend/recorded_runs/smishx`; not copied into the Docker image today) |
+| `SMISHX_TIMEOUT_SECONDS`, `SMISHX_HEALTH_TTL_SECONDS` | 90 / 5 |
 
 The [Blueprint](../render.yaml) records these settings. For manual creation, choose **New → Web Service**, connect `TruongSn/web-application-Vigurad`, choose the reviewed branch/commit and Docker, retain the root context, select **Free**, configure the health check/environment above, and leave the Docker Command empty to use image CMD. Do not create a separate static site, backend, database or disk. Never change to a paid plan to resolve a free-tier limit without Owner authorization.
 
