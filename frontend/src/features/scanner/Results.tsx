@@ -76,7 +76,7 @@ function EngineNotes({ result }: { result: AnalysisResult }) {
 
 function DemoCheck({ demo, label }: { demo: SmishxDemo; label: string }) {
   const match = label === demo.expectedLabel
-  return <p className="result-demo-check" data-testid="demo-check" data-match={match}>Ca demo: nhóm kỳ vọng <strong>{demo.expectedLabel}</strong>, model trả <strong>{label}</strong> ({match ? 'khớp' : 'lệch'}).{' '}
+  return <p className="result-demo-check" data-testid="demo-check" data-match={match}>Ca demo: nhóm kỳ vọng <strong>{demo.expectedLabel}</strong>, model trả <strong>{label}</strong> ({match ? 'khớp' : 'lệch'}; ghi bằng {demo.model}).{' '}
     Nhãn kỳ vọng do nhóm soạn, chỉ để minh họa, không phải ground truth.{demo.outsidePaper ? ' Ca tiếng Việt là thử nghiệm ngoài paper.' : ''}</p>
 }
 
