@@ -1,5 +1,14 @@
 # ViGuard Intelligence — Status
 
+08/12/2026 — P6.F chỉnh Scanner/Investigation cho dễ hiểu (branch `feat/ui-explain-process`, từ `main` khi PR #3 và #4 chưa merge), chờ Technical Lead review; không ACCEPTED. Chỉ frontend, không đổi hợp đồng API, backend, dependency hay ViGuard ML.
+
+- "Lưu ý từ engine": tóm tắt tiếng Việt từ `provenance`, `warnings` và trace (model, khác paper, brand search bị bỏ qua nếu có); nguyên văn thu gọn, mặc định đóng. Thông báo trạng thái/lỗi viết theo `mode` và mã lỗi, kèm việc người dùng có thể làm; `reason` gốc của backend nằm trong mục mở được.
+- Deep/Compare có khối "Cách hoạt động" thu gọn. Nó thêm một điểm dừng Tab trước ô nhập; assertion thứ tự bàn phím trong `scanner.spec.ts` đã cập nhật.
+- Investigation: đếm bước, tên tiếng Việt cho các bước đã biết (giữ tên gốc; bước lạ hiện nguyên), bước thất bại/bỏ qua có viền và lý do. Thứ tự giữ nguyên mảng trả về.
+- Bỏ chuỗi gắn với "worker"/"GPT-4o" trong thông báo; tên model lấy từ `provenance`. Còn lại: ghi chú riêng tư chế độ Live nêu "hiện là Jina Reader" và sandbox, đúng với dịch vụ hiện tại; backend khác phải rà lại câu này.
+- Quan sát dữ liệu (không sửa): recorded run `7b90329fe8ed` có nhãn `phishing_or_spam` nhưng `user_explanation` của model nói tin an toàn.
+- Kiểm chứng local Windows: lint, typecheck, build PASS; Playwright `smishx-worker`, `scanner`, `scanner-demo`, `investigation`, `polish` 61/61. NOT RUN local: full suite, Firefox/WebKit, mobile thật/screenreader.
+
 07/12/2026 — P6.C SmishX recorded runs mở rộng (branch `feat/smishx-more-recorded`, xếp chồng trên `feat/smishx-worker-adapter`/PR #1), chờ Technical Lead review. Có **17 recorded run** (12 ca mới + ca e ghi lại + 4 ca P6.B), tất cả SMS hư cấu (miền example.com/.org/.net, `.invalid`, IP nội bộ), model `gemini-3.5-flash-lite` qua endpoint tương thích OpenAI của Gemini, ghi ngày 07/12/2026, `comparable_to_paper=false`. 14 ca tiếng Anh + 3 ca tiếng Việt (thử nghiệm ngoài paper, prompt của paper là tiếng Anh). Ghi tuần tự, nghỉ 20 s giữa ca, không gặp 429 trong lượt này; 13 ca mới dùng 51 lệnh gọi LLM (5 cho ca có URL, 3 cho ca không URL), 0 lỗi provider. Không sửa/chọn lọc: output nguyên bản; chưa lưu ảnh chụp màn hình.
 
 - **Nhãn model vs nhãn kỳ vọng**: 17/17 khớp. Nhãn kỳ vọng (`expected_label`, manifest.json) do nhóm soạn, chỉ để minh họa, KHÔNG phải ground truth; 17 ca hư cấu quá ít và dễ để suy ra kết luận về độ chính xác — không dùng làm số liệu.
