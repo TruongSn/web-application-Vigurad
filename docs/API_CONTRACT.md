@@ -43,3 +43,39 @@ Mô tả những gì `backend/app/smishx_worker.py` đang đọc; file đó là 
 **Mã lỗi:** 429 → `RATE_LIMITED`; 413/422 → `INVALID_REQUEST`; 504 hoặc quá thời gian → `UPSTREAM_TIMEOUT`; mọi mã khác ngoài 200 và body sai kiểu → `UPSTREAM_FAILURE`.
 
 **Chỉ phục vụ JSON sẵn:** mỗi file là `{"sms": "...", "approved_by_user": true, "result": <phản hồi trên>}` trong thư mục `SMISHX_RECORDED_RUNS_PATH`. Phát lại khi tin khớp chính xác từng ký tự; file `failed`, không có nhãn hoặc chưa duyệt bị bỏ qua.
+
+## P7.A — Async SmishX analyses (additive)
+
+Source of the upstream side: "Hợp đồng API SmishX backend v1 (async)" (`api-contract.md`, v1.0). The web is a thin proxy: it never runs tools or an LLM, never invents a label, and keeps `/analyze`, `/compare` and ViGuard unchanged. Everything below is **additive**; no existing field, status or code changed meaning.
+
+| Method / `/api/v1` path | Behavior |
+|---|---|
+| POST `/analyses` | `{engine_id: "smishx-agent", text (1–1,000 codepoints), model?}` → **202** `AsyncAnalysisCreated {analysis_id, engine_id, status: "pending", model, queue_position, poll_after_ms, created_at, expires_at}`. Any other engine → 422 `INVALID_REQUEST`. |
+| GET `/analyses/{id}` | **200** `AsyncAnalysis` (below). Malformed id or unknown/expired id → 404 `NOT_FOUND`. One upstream call per request; the web never long-polls (the browser polls every `poll_after_ms`). |
+| DELETE `/analyses/{id}` | **202** `{analysis_id, status}` (status at the time of the request; best effort upstream). |
+| GET `/engines` | unchanged, plus for async engines: `capabilities` contains `"async_analyses"`, and optional `default_model`, `models[]` (`model_id, display_name, provider, kind, capabilities, ready, status, reason, quota, benchmark, data_notice`), `limits {daily_jobs_limit, daily_jobs_remaining, resets_at}`. Built from upstream `/v1/engine` + `/v1/models`, cached `SMISHX_HEALTH_TTL_SECONDS`. ViGuard and the sync worker leave these `null`. |
+
+`AsyncAnalysis`: `analysis_id, engine_id, engine_version, model, status (pending|running|completed|partial|error), current_step, queue_position, poll_after_ms (clamped 500–30,000), created_at, updated_at, expires_at, latency_ms, prediction, explanation, evidence[], execution_trace[], warnings[], provenance, error {code, message}`. For `completed`/`partial` the shapes are those of `AnalysisResult`; for `error` there is **no** prediction/explanation (the web never fills one). While `pending`/`running` only `queue_position` / `current_step` (and partial evidence/trace) are present.
+
+**Mapping (backend contract §7):** `decision.{label, taxonomy_version, scores=null}` → `prediction`; `explanation.message` → `explanation.summary` (empty string when the upstream explanation step failed; no replacement sentence); `advice.items` → `explanation.advice`; `evidence[]`, `execution_trace[]`, `provenance`, `warnings`, `error` one-to-one.
+
+**Additive fields on existing models (all optional, `null` when absent):** `Prediction.brand_impersonated`, `Prediction.urls`; `Explanation.brief_reason`, `.detailed_report`, `.evidence_ids`; `EvidenceItem.url`, `.fed_to_model`, `.data` (JSON object, depth ≤ 4, ≤ 30 keys, strings ≤ 600); `Provenance.provider`, `.deviations`; `EngineInfo.default_model/models/limits`; `ErrorDetail.retry_after_s` (key omitted from the JSON unless the upstream gave one; also sent as `Retry-After`). New `ErrorCode`s: `UPSTREAM_AUTH`, `MODEL_UNAVAILABLE`, `UNKNOWN_MODEL`, `DAILY_LIMIT_REACHED`, `QUEUE_FULL`.
+
+**Upstream error → web error (fixed messages; upstream text is never forwarded):**
+
+| Upstream | Web |
+|---|---|
+| 401 | 502 `UPSTREAM_AUTH` |
+| 404 | 404 `NOT_FOUND` |
+| 409 `MODEL_NOT_READY` | 409 `MODEL_UNAVAILABLE` (+ `retry_after_s`) |
+| 413 | 413 `REQUEST_TOO_LARGE` |
+| 422 `UNKNOWN_MODEL` / other | 422 `UNKNOWN_MODEL` / `INVALID_REQUEST` |
+| 429 `DAILY_LIMIT_REACHED` / `RATE_LIMITED` | 429 `DAILY_LIMIT_REACHED` / `RATE_LIMITED` (+ `retry_after_s`) |
+| 503 `QUEUE_FULL` | 503 `QUEUE_FULL` (+ `retry_after_s`) |
+| 503 other, connection refused, connect timeout | 503 `MODEL_NOT_READY` ("backend not reachable") |
+| 504, read timeout | 504 `UPSTREAM_TIMEOUT` |
+| anything else, malformed or contract-violating body (e.g. `completed` without decision) | 502 `UPSTREAM_FAILURE` |
+
+**Identity and privacy.** `X-Client-Id = HMAC-SHA256(key = SMISHX_CLIENT_ID_SALT, msg = client IP)` as 64 hex characters, sent on POST, GET and DELETE. The IP is never stored or logged. The web remembers the id used at creation per `analysis_id` (in memory, 2,048 entries) and reuses it for polling, so a changing IP does not turn polls into 404. Behind a proxy the peer address is the proxy: set `TRUSTED_PROXY_HOPS` (default 0 = ignore `X-Forwarded-For`) so the entry added by the Nth trusted proxy is used. Each POST carries a fresh `Idempotency-Key` (32 hex); the web never retries. SMS text, token, salt, IP and client id are not logged or echoed. Every string from the upstream is stripped of control and bidi characters and length-bounded; the browser renders it as plain text (no HTML/markdown, URLs not clickable).
+
+`POST /analyze` for `smishx-agent` while the async backend is configured returns 422 `INVALID_REQUEST` ("use POST /api/v1/analyses"). `/compare` keeps its server-side behavior for the sync worker; with the async backend the Scanner runs Compare client-side (ViGuard via `/analyze`, SmishX via `/analyses`) so each engine appears as soon as it finishes. Taxonomies are never merged.

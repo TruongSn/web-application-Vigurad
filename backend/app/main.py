@@ -1,4 +1,6 @@
-from collections.abc import Awaitable, Callable
+import asyncio
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -12,6 +14,10 @@ from app.config import Settings
 from app.contracts import (
     AnalysisRequest,
     AnalysisResult,
+    AsyncAnalysis,
+    AsyncAnalysisCancelled,
+    AsyncAnalysisCreated,
+    AsyncAnalysisRequest,
     CompareResponse,
     EnginesResponse,
     ErrorCode,
@@ -26,6 +32,7 @@ from app.errors import ServiceError
 from app.frontend import mount_frontend
 from app.research import PROJECTS, load_overview, load_report
 from app.research_contracts import ResearchReport
+from app.smishx_backend import SmishXBackendEngine
 from app.smishx_worker import SmishXWorkerEngine
 
 
@@ -71,16 +78,29 @@ def create_app(settings: Settings | None = None, registry: EngineRegistry | None
         else EngineRegistry(
             [
                 ViGuardMLAdapter(),
-                # Explicit operator opt-in only: without a worker URL or a recorded-runs path the
-                # engine stays not-ready, exactly as before.
-                SmishXWorkerEngine(config)
+                # Explicit operator opt-in only: without a backend URL, worker URL or a
+                # recorded-runs path the engine stays not-ready, exactly as before. The async
+                # backend (contract v1) takes precedence over the legacy synchronous worker.
+                SmishXBackendEngine(config)
+                if config.smishx_backend_url
+                else SmishXWorkerEngine(config)
                 if config.smishx_worker_url or config.smishx_recorded_runs_path
                 else SmishXAgentAdapter(),
             ]
         )
     )
     service = AnalysisService(engines, config)
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        yield
+        for engine in engines.all():
+            close = getattr(engine, "aclose", None)
+            if close is not None:
+                await close()
+
     app = FastAPI(
+        lifespan=lifespan,
         title="ViGuard Intelligence API",
         version="1.0.0",
         docs_url=None if config.production else "/docs",
@@ -92,14 +112,21 @@ def create_app(settings: Settings | None = None, registry: EngineRegistry | None
         app.add_middleware(
             CORSMiddleware,
             allow_origins=list(config.allowed_origins),
-            allow_methods=["GET", "POST"],
+            allow_methods=["GET", "POST", "DELETE"],
             allow_headers=["Content-Type"],
         )
 
     @app.exception_handler(ServiceError)
     async def service_error(_request: Request, error: ServiceError):
-        headers = {"Retry-After": "1"} if error.status == 429 else None
-        return JSONResponse(error.response.model_dump(mode="json"), error.status, headers=headers)
+        body = error.response.model_dump(mode="json")
+        retry = body["error"].get("retry_after_s")
+        if retry is None:
+            body["error"].pop("retry_after_s")  # absent unless the upstream gave a wait time
+        if retry is not None:
+            headers = {"Retry-After": str(retry)}
+        else:
+            headers = {"Retry-After": "1"} if error.status == 429 else None
+        return JSONResponse(body, error.status, headers=headers)
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(request: Request, _error: RequestValidationError):
@@ -135,7 +162,9 @@ def create_app(settings: Settings | None = None, registry: EngineRegistry | None
             )
         return response
 
-    errors = {code: {"model": ErrorResponse} for code in (404, 413, 422, 429, 500, 502, 503, 504)}
+    errors = {
+        code: {"model": ErrorResponse} for code in (404, 409, 413, 422, 429, 500, 502, 503, 504)
+    }
 
     @app.get("/api/v1/health", response_model=HealthResponse)
     async def health():
@@ -143,6 +172,10 @@ def create_app(settings: Settings | None = None, registry: EngineRegistry | None
 
     @app.get("/api/v1/engines", response_model=EnginesResponse)
     async def list_engines():
+        # Async engines refresh their (briefly cached) discovery here; others answer from memory.
+        await asyncio.gather(
+            *(engine.refresh() for engine in engines.all() if hasattr(engine, "refresh"))
+        )
         return EnginesResponse(engines=engines.list_info())
 
     @app.post("/api/v1/analyze", response_model=AnalysisResult, responses=errors)
@@ -161,6 +194,54 @@ def create_app(settings: Settings | None = None, registry: EngineRegistry | None
     async def compare(request: MessageRequest):
         result, status = await service.compare_engines(request)
         return JSONResponse(result.model_dump(mode="json"), status)
+
+    def async_engine(engine_id: str) -> SmishXBackendEngine:
+        engine = engines.get(engine_id)
+        if not isinstance(engine, SmishXBackendEngine):
+            raise ServiceError(
+                ErrorCode.INVALID_REQUEST,
+                422,
+                engine_id,
+                "This engine does not support asynchronous analyses.",
+            )
+        return engine
+
+    def client_ip(request: Request) -> str:
+        """Peer address, or the entry added by the Nth trusted proxy. Used only to derive the
+        HMAC client id; never stored or logged."""
+        hops = config.trusted_proxy_hops
+        if hops:
+            chain = [
+                part.strip()
+                for part in request.headers.get("x-forwarded-for", "").split(",")
+                if part.strip()
+            ]
+            if len(chain) >= hops:
+                return chain[-hops]
+        return request.client.host if request.client else "unknown"
+
+    @app.post(
+        "/api/v1/analyses",
+        response_model=AsyncAnalysisCreated,
+        status_code=202,
+        responses=errors,
+    )
+    async def create_analysis(request: AsyncAnalysisRequest, http: Request):
+        engine = async_engine(request.engine_id)
+        return await engine.create(request.text, request.model, client_ip(http))
+
+    @app.get("/api/v1/analyses/{analysis_id}", response_model=AsyncAnalysis, responses=errors)
+    async def get_analysis(analysis_id: str, http: Request, engine_id: str = "smishx-agent"):
+        return await async_engine(engine_id).get(analysis_id, client_ip(http))
+
+    @app.delete(
+        "/api/v1/analyses/{analysis_id}",
+        response_model=AsyncAnalysisCancelled,
+        status_code=202,
+        responses=errors,
+    )
+    async def cancel_analysis(analysis_id: str, http: Request, engine_id: str = "smishx-agent"):
+        return await async_engine(engine_id).cancel(analysis_id, client_ip(http))
 
     @app.get("/api/v1/research/projects", response_model=ResearchProjectsResponse)
     async def research_projects():
