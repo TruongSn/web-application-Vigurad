@@ -12,6 +12,11 @@ const submit = (page: Page) => page.getByRole('button', { name: 'Phân tích SMS
 const sms = (scenario: string) => `TEST ONLY [scenario:${scenario}] Your package is held, visit https://dik.si/postal`
 
 async function open(page: Page, tab: 'Deep' | 'Compare' = 'Deep') {
+  // The web backend caches discovery for 1 s; after the offline test it may still say not-ready.
+  await expect.poll(async () => {
+    const body = await (await page.request.get('http://127.0.0.1:8001/api/v1/engines')).json()
+    return body.engines.find((engine: { engine_id: string }) => engine.engine_id === 'smishx-agent')?.ready
+  }).toBe(true)
   await page.goto('/scanner')
   await expect(page.getByText('Đã kết nối API v1')).toBeVisible()
   await page.getByRole('tab', { name: tab, exact: true }).click()
