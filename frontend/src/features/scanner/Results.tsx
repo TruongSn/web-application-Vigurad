@@ -1,4 +1,5 @@
 import { m, useReducedMotion } from 'motion/react'
+import { useEffect, useState } from 'react'
 import { Check, CircleAlert, Diamond, Minus } from 'lucide-react'
 import { Disclosure } from '../../components/motion/Patterns'
 import { motionTokens } from '../../lib/motion'
@@ -64,14 +65,18 @@ export function ErrorState({ code, recordedMiss = false, smishxBackend = false, 
 }
 
 // Live state of a SmishX job while it is queued or running.
-export function JobProgress({ progress }: { progress: Progress }) {
+export function JobProgress({ progress, slowAfterMs }: { progress: Progress; slowAfterMs: number }) {
   const step = progress.current_step
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 5_000); return () => clearInterval(timer) }, [])
+  const slow = now - progress.startedAt >= slowAfterMs
   return <article className="scanner-pending job-progress" data-testid="job-progress" data-phase={progress.phase}>
     <progress aria-label="Đang chờ kết quả phân tích" />
     <h3>{engineName(progress.engine_id)}{progress.model && <span className="job-model"> · <bdi>{progress.model}</bdi></span>}</h3>
     {progress.phase === 'submitting' && <p data-testid="job-phase">Đang gửi yêu cầu tới backend SmishX…</p>}
     {progress.phase === 'pending' && <p data-testid="job-phase">Đang chờ trong hàng đợi{progress.queue_position !== null && <> · vị trí <strong>{progress.queue_position}</strong></>}.</p>}
     {progress.phase === 'running' && <p data-testid="job-phase">Đang chạy{step ? <> · bước: <strong>{stepNames[step] ?? <bdi>{step}</bdi>}</strong></> : '.'}</p>}
+    {slow && <p className="job-slow" data-testid="job-slow">Đang chờ lâu hơn dự kiến (quá {Math.round(slowAfterMs / 60_000)} phút). Job có thể vẫn chạy; bạn có thể tiếp tục chờ hoặc hủy. Web không tự dừng hay thử lại.</p>}
     <p className="job-note">Bạn có thể hủy bất cứ lúc nào; việc hủy chỉ là cố gắng hết sức phía backend.</p>
   </article>
 }

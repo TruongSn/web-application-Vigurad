@@ -7,6 +7,7 @@ import { Tabs } from '../../components/ui/Tabs'
 import { motionTokens } from '../../lib/motion'
 import { EngineAvailability, EngineOutcome, ErrorState, JobProgress } from './Results'
 import { ModelPicker } from './ModelPicker'
+import { slowAfterMs } from './asyncJob'
 import { HowItWorks } from './HowItWorks'
 import { engineName, idsForMode, isAsyncEngine, modes } from './model'
 import { useScanner } from './useScanner'
@@ -104,7 +105,7 @@ export function Scanner() {
                 const outcome = analysis.outcomes?.find(item => item.engine_id === id)
                 const live = analysis.progress?.find(item => item.engine_id === id)
                 return outcome ? <EngineOutcome key={id} outcome={outcome} engine={connection.engines.find(engine => engine.engine_id === id)} />
-                  : live ? <JobProgress key={id} progress={live} /> : <div key={id} className="scanner-pending"><progress aria-label="Đang chờ kết quả phân tích" /><h3>{engineName(id)}</h3><p>Đang chờ phản hồi.</p></div>
+                  : live ? <JobProgress key={id} progress={live} slowAfterMs={smishx?.models?.find(item => item.model_id === live.model)?.kind === 'local' ? slowAfterMs.local : slowAfterMs.api} /> : <div key={id} className="scanner-pending"><progress aria-label="Đang chờ kết quả phân tích" /><h3>{engineName(id)}</h3><p>Đang chờ phản hồi.</p></div>
               })}</div>
             </> : pending ? <div className="scanner-pending"><progress aria-label="Đang chờ kết quả phân tích" /><h3>Đang chờ phản hồi</h3><p>Engine đang xử lý yêu cầu. Kết luận sẽ xuất hiện khi backend trả kết quả.</p><p>Bạn có thể ngừng chờ. Trình duyệt không xác nhận việc dừng tác vụ trên máy chủ.</p></div>
               : analysis.status === 'error' ? <ErrorState code={analysis.code} retryAfterS={analysis.retryAfterS} smishxBackend={agentSelected && isAsyncEngine(smishx)} recordedMiss={smishx?.mode === 'recorded' && agentSelected} />

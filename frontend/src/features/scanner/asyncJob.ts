@@ -10,9 +10,12 @@ export type Progress = {
   phase: 'submitting' | 'pending' | 'running'
   queue_position: number | null
   current_step: string | null
+  startedAt: number
 }
 
 // A local model on a CPU VM may need up to ~20 minutes (contract section 9); stop waiting after that.
+// Contract section 9: say "taking long" after 2 minutes for API models and 20 minutes for local ones.
+export const slowAfterMs = { api: 2 * 60 * 1000, local: 20 * 60 * 1000 } as const
 export const maxWaitMs = 25 * 60 * 1000
 const maxDelayMs = 8_000
 
@@ -46,13 +49,14 @@ export async function runSmishxJob(
   onCreated?: (analysisId: string) => void,
 ): Promise<Outcome> {
   const label = model ?? ''
-  onProgress({ engine_id: 'smishx-agent', model: label, analysisId: null, phase: 'submitting', queue_position: null, current_step: null })
+  const startedAt = Date.now()
+  onProgress({ engine_id: 'smishx-agent', model: label, analysisId: null, phase: 'submitting', queue_position: null, current_step: null, startedAt })
   const created = await api.createAnalysis({ engine_id: 'smishx-agent', text, ...(model ? { model } : {}) }, { signal })
   if (!validCreated(created)) throw new ApiError('INVALID_RESPONSE')
   const id = created.analysis_id
   onCreated?.(id)
-  onProgress({ engine_id: 'smishx-agent', model: created.model, analysisId: id, phase: 'pending', queue_position: created.queue_position, current_step: null })
-  const started = Date.now()
+  onProgress({ engine_id: 'smishx-agent', model: created.model, analysisId: id, phase: 'pending', queue_position: created.queue_position, current_step: null, startedAt })
+  const started = startedAt
   let delay = created.poll_after_ms
   let unchanged = 0
   let last = ''
@@ -65,7 +69,7 @@ export async function runSmishxJob(
     const key = stateKey(job)
     unchanged = key === last ? unchanged + 1 : 0
     last = key
-    onProgress({ engine_id: 'smishx-agent', model: job.model, analysisId: id, phase: job.status === 'running' ? 'running' : 'pending', queue_position: job.queue_position, current_step: job.current_step })
+    onProgress({ engine_id: 'smishx-agent', model: job.model, analysisId: id, phase: job.status === 'running' ? 'running' : 'pending', queue_position: job.queue_position, current_step: job.current_step, startedAt })
     delay = nextDelay(job.poll_after_ms, unchanged, job.queue_position)
   }
 }

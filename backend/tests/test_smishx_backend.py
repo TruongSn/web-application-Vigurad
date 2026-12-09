@@ -267,6 +267,10 @@ def test_backend_going_offline_flips_engine_to_not_ready():
     assert info["ready"] is False and info["mode"] == "not_ready"
 
 
+def sid_identity(client):
+    return f"sid:{client.cookies.get('sx_sid')}"
+
+
 def test_headers_sent_upstream_token_idempotency_and_client_id():
     client, mock = make()
     client.get("/api/v1/engines")
@@ -275,8 +279,9 @@ def test_headers_sent_upstream_token_idempotency_and_client_id():
     client.get(f"/api/v1/analyses/{first}")
     client.delete(f"/api/v1/analyses/{first}")
     calls = mock.state.calls
-    expected = hmac.new(SALT.encode(), IP.encode(), hashlib.sha256).hexdigest()
-    assert expected == client_id_for(SALT, IP) and len(expected) <= 64
+    expected = hmac.new(SALT.encode(), sid_identity(client).encode(), hashlib.sha256).hexdigest()
+    assert expected == client_id_for(SALT, sid_identity(client)) and len(expected) <= 64
+    assert expected != client_id_for(SALT, f"ip:{IP}")  # the IP is not the basis
     posts = [call for call in calls if call["method"] == "POST"]
     assert len(posts) == 2
     assert all(
@@ -297,33 +302,78 @@ def test_headers_sent_upstream_token_idempotency_and_client_id():
     assert health["authorization"] is None  # health is called without the token
 
 
-def test_poll_keeps_creation_client_id_when_ip_changes():
-    mock = create_mock_app()
-    client, _ = make(mock)
-    job = post(client, "slow").json()["analysis_id"]
-    moved = TestClient(client.app, client=("198.51.100.9", 6000))  # same server, new IP
+def test_session_cookie_is_random_httponly_and_reused():
+    client, _ = make()
+    first = post(client)
+    cookie = first.headers["set-cookie"].lower()
+    assert (
+        "sx_sid=" in cookie
+        and "httponly" in cookie
+        and "samesite=strict" in cookie
+        and "path=/api/v1" in cookie
+    )
+    assert "secure" not in cookie  # development over http; production sets Secure
+    assert IP not in cookie and TOKEN not in cookie
+    sid = client.cookies.get("sx_sid")
+    assert sid and len(sid) >= 32
+    assert "set-cookie" not in post(client).headers  # an existing session is kept
+    other, mock = make()
+    post(other)
+    assert other.cookies.get("sx_sid") != sid  # same IP, different browser = different id
+    assert post(client, "http_401").headers.get("set-cookie") is None
+
+
+def test_production_cookie_is_secure(tmp_path):
+    (tmp_path / "index.html").write_text("<!doctype html>")
+    for folder in ("assets", "licenses"):
+        (tmp_path / folder).mkdir()
+    client, _ = make(production=True, frontend_dist_path=tmp_path)
+    assert "secure" in post(client).headers["set-cookie"].lower()
+
+
+def test_ip_change_does_not_break_polling_with_cookie():
+    client, _ = make()
+    job = post(client).json()["analysis_id"]
+    moved = TestClient(client.app, client=("198.51.100.9", 6000))
+    moved.cookies.set("sx_sid", client.cookies.get("sx_sid"), path="/api/v1")
     assert moved.get(f"/api/v1/analyses/{job}").status_code == 200
 
 
-def test_forwarded_for_only_used_with_trusted_hops():
-    mock = create_mock_app()
-    client, _ = make(mock, trusted_proxy_hops=1)
-    client.post(
-        "/api/v1/analyses",
-        json={"engine_id": "smishx-agent", "text": "hello"},
-        headers={"X-Forwarded-For": "1.1.1.1, 9.9.9.9"},
-    )
-    ids = {call["client_id"] for call in mock.state.calls if call["method"] == "POST"}
-    assert ids == {client_id_for(SALT, "9.9.9.9")}  # the entry added by the trusted proxy
-    plain, mock2 = make()
-    plain.post(
-        "/api/v1/analyses",
-        json={"engine_id": "smishx-agent", "text": "hello"},
-        headers={"X-Forwarded-For": "1.1.1.1"},
-    )
-    assert {c["client_id"] for c in mock2.state.calls if c["method"] == "POST"} == {
-        client_id_for(SALT, IP)
+def test_cookie_less_browser_keeps_polling_via_remembered_id():
+    client, _ = make()
+    job = post(client, "slow").json()["analysis_id"]
+    bare = TestClient(client.app, client=("198.51.100.9", 6000))  # no cookie, another IP
+    assert bare.get(f"/api/v1/analyses/{job}").status_code == 200
+
+
+def own_job(mock, owner_identity, job_id="an_fallbackjob0001"):
+    mock.state.jobs[job_id] = {
+        "id": job_id,
+        "scenario": "completed",
+        "model": "gemini-3.5-flash",
+        "owner": client_id_for(SALT, owner_identity),
+        "polls": 5,
+        "cancelled": False,
     }
+    return job_id
+
+
+def test_ip_is_only_the_fallback_without_cookie_or_memory():
+    client, mock = make()
+    job = own_job(mock, f"ip:{IP}")
+    assert client.get(f"/api/v1/analyses/{job}").status_code == 200
+    stranger = TestClient(client.app, client=("198.51.100.9", 6000))
+    assert stranger.get(f"/api/v1/analyses/{job}").status_code == 404
+
+
+def test_forwarded_for_only_used_with_trusted_hops():
+    client, mock = make(trusted_proxy_hops=1)
+    job = own_job(mock, "ip:9.9.9.9")
+    spoofed = {"X-Forwarded-For": "1.1.1.1, 9.9.9.9"}
+    assert client.get(f"/api/v1/analyses/{job}", headers=spoofed).status_code == 200
+    plain, mock2 = make()
+    job2 = own_job(mock2, "ip:9.9.9.9")
+    assert plain.get(f"/api/v1/analyses/{job2}", headers=spoofed).status_code == 404
 
 
 def test_no_sms_ip_or_token_in_logs(caplog):
@@ -334,7 +384,14 @@ def test_no_sms_ip_or_token_in_logs(caplog):
     post(client, "http_429")
     client.delete(f"/api/v1/analyses/{job}")
     logged = caplog.text
-    for secret in ("SECRET-SMS", TOKEN, IP, SALT, client_id_for(SALT, IP)):
+    for secret in (
+        "SECRET-SMS",
+        TOKEN,
+        IP,
+        SALT,
+        client_id_for(SALT, f"ip:{IP}"),
+        client.cookies.get("sx_sid"),
+    ):
         assert secret not in logged
 
 

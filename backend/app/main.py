@@ -1,8 +1,10 @@
 import asyncio
+import re
+import secrets
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -34,6 +36,9 @@ from app.research import PROJECTS, load_overview, load_report
 from app.research_contracts import ResearchReport
 from app.smishx_backend import SmishXBackendEngine
 from app.smishx_worker import SmishXWorkerEngine
+
+SESSION_COOKIE = "sx_sid"
+SESSION_ID = re.compile(r"^[A-Za-z0-9_-]{32,64}$")
 
 
 class BodyLimitMiddleware:
@@ -220,19 +225,41 @@ def create_app(settings: Settings | None = None, registry: EngineRegistry | None
                 return chain[-hops]
         return request.client.host if request.client else "unknown"
 
+    def identity_of(request: Request) -> str:
+        """Session cookie first; the (proxy-aware) IP only when the browser sends none."""
+        sid = request.cookies.get(SESSION_COOKIE)
+        if sid and SESSION_ID.fullmatch(sid):
+            return f"sid:{sid}"
+        return f"ip:{client_ip(request)}"
+
     @app.post(
         "/api/v1/analyses",
         response_model=AsyncAnalysisCreated,
         status_code=202,
         responses=errors,
     )
-    async def create_analysis(request: AsyncAnalysisRequest, http: Request):
+    async def create_analysis(request: AsyncAnalysisRequest, http: Request, response: Response):
         engine = async_engine(request.engine_id)
-        return await engine.create(request.text, request.model, client_ip(http))
+        identity = identity_of(http)
+        if identity.startswith("ip:"):
+            # First job of this browser: issue a random session id. It is the primary identity from
+            # now on, so shared or changing IPs neither merge users nor break polling.
+            sid = secrets.token_urlsafe(32)
+            identity = f"sid:{sid}"
+            response.set_cookie(
+                SESSION_COOKIE,
+                sid,
+                max_age=86400,
+                httponly=True,
+                samesite="strict",
+                secure=config.production,
+                path="/api/v1",
+            )
+        return await engine.create(request.text, request.model, identity)
 
     @app.get("/api/v1/analyses/{analysis_id}", response_model=AsyncAnalysis, responses=errors)
     async def get_analysis(analysis_id: str, http: Request, engine_id: str = "smishx-agent"):
-        return await async_engine(engine_id).get(analysis_id, client_ip(http))
+        return await async_engine(engine_id).get(analysis_id, identity_of(http))
 
     @app.delete(
         "/api/v1/analyses/{analysis_id}",
@@ -241,7 +268,7 @@ def create_app(settings: Settings | None = None, registry: EngineRegistry | None
         responses=errors,
     )
     async def cancel_analysis(analysis_id: str, http: Request, engine_id: str = "smishx-agent"):
-        return await async_engine(engine_id).cancel(analysis_id, client_ip(http))
+        return await async_engine(engine_id).cancel(analysis_id, identity_of(http))
 
     @app.get("/api/v1/research/projects", response_model=ResearchProjectsResponse)
     async def research_projects():

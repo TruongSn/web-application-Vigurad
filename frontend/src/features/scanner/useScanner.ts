@@ -135,7 +135,7 @@ export function useScanner(resumeKey?: unknown) {
       }
     }
     if (mode === 'compare') {
-      progress.set('smishx-agent', { engine_id: 'smishx-agent', model: model ?? '', analysisId: null, phase: 'submitting', queue_position: null, current_step: null })
+      progress.set('smishx-agent', { engine_id: 'smishx-agent', model: model ?? '', analysisId: null, phase: 'submitting', queue_position: null, current_step: null, startedAt: Date.now() })
       publish()
       await Promise.all([viguardTask().then(finish), smishxTask().then(finish)])
       if (controller.signal.aborted || current !== revision.current) return

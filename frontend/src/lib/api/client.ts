@@ -59,7 +59,7 @@ async function request<T>(path: string, body: unknown, options: RequestOptions, 
   try {
     response = await fetch(`/api/v1${path}`, {
       method: method ?? (body === undefined ? 'GET' : 'POST'), signal, cache: 'no-store',
-      credentials: 'omit', redirect: 'error',
+      credentials: 'same-origin', redirect: 'error',
       headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
     })

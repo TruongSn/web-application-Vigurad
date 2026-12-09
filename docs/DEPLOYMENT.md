@@ -33,12 +33,14 @@ Set all three in the Render dashboard; with them `smishx-agent` is served throug
 |---|---|
 | `SMISHX_BACKEND_URL` | Backend origin, e.g. `https://<host>`; no credentials/query. `http://` only on loopback |
 | `SMISHX_BACKEND_TOKEN` | Bearer token the backend expects (secret) |
-| `SMISHX_CLIENT_ID_SALT` | Random secret, 16+ characters; keys the HMAC that makes `X-Client-Id` (changing it re-identifies every user) |
+| `SMISHX_CLIENT_ID_SALT` | Random secret, 16+ characters; keys the HMAC that makes `X-Client-Id` from the session cookie (changing it re-identifies every user) |
 | `SMISHX_BACKEND_TIMEOUT_SECONDS` / `SMISHX_BACKEND_CONNECT_TIMEOUT_SECONDS` | Per upstream call, default 10 / 3. Each browser poll is a short call, so no request approaches Render's limits |
 | `SMISHX_HEALTH_TTL_SECONDS` | Cache of the engine/model discovery, default 5 |
-| `TRUSTED_PROXY_HOPS` | Default 0. On Render the peer address is the proxy, so without this every visitor shares one `X-Client-Id` (and one rate limit). Set it to the number of trusted proxies in front of the app **only after checking Render's `X-Forwarded-For` behavior**; a wrong value lets a client choose its own id |
+| `TRUSTED_PROXY_HOPS` | Default **0**. Only affects the IP fallback (the session cookie is the primary identity, so shared proxy IPs no longer merge users). Keep 0 unless Render's `X-Forwarded-For` behavior is confirmed; see the finding below |
 
-`httpx` is now a runtime dependency (listed in `backend/requirements-runtime.txt`). The service keeps results nowhere: the backend holds a job for 1 hour; the web keeps only an in-memory `analysis_id → X-Client-Id` map. Not logged: SMS, IP, token, salt.
+**Render and `X-Forwarded-For` (checked 09/12/2026).** The Render pages fetched (`web-services`, `http-routing`, `llms.txt` index) do not document how Render builds `X-Forwarded-For` or whether a client can prepend entries, and no page of the index covers it. Conclusion: **not confirmed, so the value stays 0.** Risk of leaving 0: users without a session cookie share the proxy address as fallback identity and could collide or get 404 on polls after a restart. Risk of a wrong non-zero value: a client could choose its own fallback identity (low impact: it only changes the rate-limit bucket). Revisit with a real deployment test or Render support before setting it.
+
+`httpx` is now a runtime dependency (listed in `backend/requirements-runtime.txt` with `httpcore` and `certifi`; verified by installing that file with `--no-deps` in a clean venv, `pip check` clean, `import app.main` OK. The Docker daemon was not running locally, so the image itself was **not** built). The service keeps results nowhere: the backend holds a job for 1 hour; the web keeps only an in-memory `analysis_id → X-Client-Id` map. Not logged: SMS, IP, token, salt.
 
 ### SmishX on Render (P6.B)
 

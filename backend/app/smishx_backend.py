@@ -414,9 +414,12 @@ def map_analysis(job: WAnalysis) -> AsyncAnalysis:
 # --------------------------------------------------------------------------------------------
 # Transport
 # --------------------------------------------------------------------------------------------
-def client_id_for(salt: str, ip: str) -> str:
-    """X-Client-Id = HMAC-SHA256(key=salt, msg=ip), 64 hex characters. The IP is never stored."""
-    return hmac.new(salt.encode(), ip.encode(), hashlib.sha256).hexdigest()
+def client_id_for(salt: str, identity: str) -> str:
+    """X-Client-Id = HMAC-SHA256(key=salt, msg=identity), 64 hex characters.
+
+    `identity` is `sid:<random session cookie>` (primary) or `ip:<address>` (fallback when the
+    browser sends no cookie). Neither is stored or logged."""
+    return hmac.new(salt.encode(), identity.encode(), hashlib.sha256).hexdigest()
 
 
 class SmishXBackendEngine:
@@ -441,8 +444,8 @@ class SmishXBackendEngine:
         self._owners: OrderedDict[str, str] = OrderedDict()
 
     # ---- identity ---------------------------------------------------------------------
-    def client_id(self, ip: str) -> str:
-        return client_id_for(self._salt, ip)
+    def client_id(self, identity: str) -> str:
+        return client_id_for(self._salt, identity)
 
     # ---- transport --------------------------------------------------------------------
     async def _send(
@@ -620,12 +623,12 @@ class SmishXBackendEngine:
         while len(self._owners) > MAX_OWNERS:
             self._owners.popitem(last=False)
 
-    async def create(self, text: str, model: str | None, ip: str) -> AsyncAnalysisCreated:
+    async def create(self, text: str, model: str | None, identity: str) -> AsyncAnalysisCreated:
         if len(text) > BACKEND_MAX_TEXT:
             raise ServiceError(ErrorCode.INVALID_REQUEST, 422, ENGINE_ID)
         if model is not None and not MODEL_ID.fullmatch(model):
             raise ServiceError(ErrorCode.UNKNOWN_MODEL, 422, ENGINE_ID)
-        client_id = self.client_id(ip)
+        client_id = self.client_id(identity)
         body: dict = {"text": text}
         if model is not None:
             body["model"] = model
@@ -656,13 +659,13 @@ class SmishXBackendEngine:
             expires_at=clean_text(created.expires_at, 40),
         )
 
-    def _owner(self, analysis_id: str, ip: str) -> str:
+    def _owner(self, analysis_id: str, identity: str) -> str:
         if not ANALYSIS_ID.fullmatch(analysis_id):
             raise ServiceError(ErrorCode.NOT_FOUND, 404, ENGINE_ID)
-        return self._owners.get(analysis_id) or self.client_id(ip)
+        return self._owners.get(analysis_id) or self.client_id(identity)
 
-    async def get(self, analysis_id: str, ip: str) -> AsyncAnalysis:
-        client_id = self._owner(analysis_id, ip)
+    async def get(self, analysis_id: str, identity: str) -> AsyncAnalysis:
+        client_id = self._owner(analysis_id, identity)
         status, payload, headers = await self._send(
             "GET", f"/analyses/{analysis_id}", client_id=client_id
         )
@@ -676,8 +679,8 @@ class SmishXBackendEngine:
         except (ValidationError, ValueError):
             raise ServiceError(ErrorCode.UPSTREAM_FAILURE, 502, ENGINE_ID) from None
 
-    async def cancel(self, analysis_id: str, ip: str) -> AsyncAnalysisCancelled:
-        client_id = self._owner(analysis_id, ip)
+    async def cancel(self, analysis_id: str, identity: str) -> AsyncAnalysisCancelled:
+        client_id = self._owner(analysis_id, identity)
         status, payload, headers = await self._send(
             "DELETE", f"/analyses/{analysis_id}", client_id=client_id
         )

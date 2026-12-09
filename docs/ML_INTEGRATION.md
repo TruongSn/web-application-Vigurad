@@ -42,7 +42,9 @@ Tests: [test_smishx_worker.py](../backend/tests/test_smishx_worker.py) (mock wor
 - **Contract violations are errors, not guesses:** a `completed`/`partial` job without a decision, an `error` job with a decision, an `analysis_id` that differs from the one requested, or wrong types → 502 `UPSTREAM_FAILURE`.
 - **Honesty rules in the UI:** `error` job → "no decision" plus the evidence collected so far; `explanation.message = null` → stated, not replaced; explanation shown with a note that it is English (paper prompt); `comparable_to_paper=false` → "không so sánh trực tiếp với paper"; model `data_notice`, benchmark (with the `same_setup_as_served=false` caveat), quota estimate and status are shown from the backend's own data.
 - **Tests:** [mock_smishx_backend.py](../backend/tests/mock_smishx_backend.py) (scenario chosen by a `[scenario:name]` marker in the SMS; never imported by `app/`), [test_smishx_backend.py](../backend/tests/test_smishx_backend.py) (in-memory ASGI transport, no network) and `frontend/tests/smishx-async.spec.ts` (real web proxy + mock on ports 8001/8765, dev server 5174).
-- **Open points for Trí** (see the P7.A report in STATUS): confirm `analysis_id` length (contract says 22 base64url, examples show 12; the web accepts `an_` + 6–64 `[A-Za-z0-9_-]`); confirm `Retry-After` on 503 `ENGINE_NOT_READY`; the web treats an unknown `error.code` as `INTERNAL`.
+- **Mock fixtures:** built from the examples in the contract; Trí's golden JSON (`docs/golden/`) does not exist yet. **Replace the builders in `mock_smishx_backend.py` with the golden files when they land.**
+- **Decisions:** `analysis_id` accepted tolerantly (`an_` + 6–64 chars; the contract's examples are shorter than its 22-char rule); models with `ready=false` are locked in the picker but still show status, reason, quota; an unknown `error.code` is shown as `INTERNAL`.
+- **Open for Trí:** `Retry-After` on 503 `ENGINE_NOT_READY`.
 
 ## P6.E — Lab03 benchmark release
 

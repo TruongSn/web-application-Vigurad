@@ -177,6 +177,10 @@ test('model picker lists status, reason, quota, benchmark and notice; the choice
   await page.getByTestId('model-option-qwen3-vl-8b').click()
   await expect(page.getByTestId('model-details-qwen3-vl-8b')).toContainText('90,75%')
   await expect(page.getByTestId('model-details-qwen3-vl-8b')).toContainText('F1 90,52%')
+  await page.getByTestId('model-option-gemma3-12b').click()
+  await expect(page.getByTestId('model-details-gemma3-12b')).toContainText('83,75%')
+  await expect(page.getByTestId('model-details-gemma3-12b')).toContainText('một cách chạy khác với cách web đang gọi model')
+  await page.getByTestId('model-option-qwen3-vl-8b').click()
   await shot(page, 'model-picker')
   await run(page, 'completed')
   await expect(page.locator('.result-verdict')).toBeVisible()
@@ -228,4 +232,15 @@ test('no secret reaches the browser: no token, backend URL or SMS in storage or 
   const storage = await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]))
   expect(storage).not.toContain('TEST ONLY'); expect(storage).not.toContain('an_')
   expect(page.url()).not.toContain('an_')
+})
+
+test('a slow job gets a "taking long" notice after 2 minutes (API) and keeps polling; 404 means expired', async ({ page }) => {
+  await page.clock.install()
+  await open(page)
+  await run(page, 'hold_running')
+  await expect(page.getByTestId('job-phase')).toContainText('Đọc nội dung trang')
+  await expect(page.getByTestId('job-slow')).toHaveCount(0)
+  await page.clock.fastForward('02:10')
+  await expect(page.getByTestId('job-slow')).toContainText('quá 2 phút')
+  await expect(page.getByTestId('job-phase')).toBeVisible()  // still waiting, nothing invented
 })
