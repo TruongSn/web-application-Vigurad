@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import type { ApiError, EngineInfo } from '../../lib/api/client'
 import type { Lang } from '../../lib/lang'
+import { isExampleEngine } from './exampleData'
 
 type ErrorText = { title: string; detail: string }
 
@@ -72,7 +73,8 @@ const vi = {
   },
   traceTitle: (count: number) => `Dấu vết thực thi (${count})`,
   provenance: {
-    recorded: 'Recorded run', live: 'Live agent',
+    recorded: 'Recorded run', live: 'Live agent', example: 'Example data (mock)',
+    exampleDetail: (model: string | null | undefined) => `Không phải phân tích thật${model ? ` · ${model}` : ''}`,
     replay: (model: string | null | undefined, when: string | null) => `Phát lại bản ghi${model ? ` · ${model}` : ''}${when ? ` · ghi ngày ${when}` : ''}`,
     run: (model: string | null | undefined, when: string | null) => `Chạy trực tiếp${model ? ` · ${model}` : ''}${when ? ` · ${when}` : ''}`,
     recordedNote: 'Đây là kết quả của một lần chạy thật trước đó, không phải phân tích mới.',
@@ -84,7 +86,7 @@ const vi = {
     async: 'Backend SmishX chưa sẵn sàng: server web không kết nối được hoặc backend báo chưa sẵn sàng. Web không tự tạo kết quả. Người vận hành cần bật dịch vụ, sau đó bấm “Kiểm tra lại kết nối”.',
     smishx: 'Chưa thể phân tích: không có dịch vụ SmishX đang kết nối và không có bản ghi để phát lại. Người vận hành cần bật dịch vụ, sau đó bấm “Kiểm tra lại kết nối”.',
     other: 'Chưa thể phân tích: mô hình chưa được tích hợp vào backend. Bạn có thể đọc trang nghiên cứu trong lúc chờ.',
-    unknown: 'Chưa xác định', offlineRecorded: 'Offline · chỉ phát lại bản ghi', readyLive: 'Sẵn sàng · Live agent', ready: 'Sẵn sàng', notReady: 'Chưa sẵn sàng',
+    unknown: 'Chưa xác định', offlineRecorded: 'Offline · chỉ phát lại bản ghi', readyLive: 'Sẵn sàng · Live agent', readyExample: 'Sẵn sàng · Example data (mock)', ready: 'Sẵn sàng', notReady: 'Chưa sẵn sàng',
     original: 'Thông báo gốc từ backend',
   },
   notes: {
@@ -181,8 +183,9 @@ const en: ScannerResultsCopy = {
   },
   traceTitle: (count: number) => `Execution trace (${count})`,
   provenance: {
-    recorded: 'Recorded run', live: 'Live agent',
+    recorded: 'Recorded run', live: 'Live agent', example: 'Example data (mock)',
     replay: (model: string | null | undefined, when: string | null) => `Recorded replay${model ? ` · ${model}` : ''}${when ? ` · recorded ${when}` : ''}`,
+    exampleDetail: (model: string | null | undefined) => `Not a real analysis${model ? ` · ${model}` : ''}`,
     run: (model: string | null | undefined, when: string | null) => `Live run${model ? ` · ${model}` : ''}${when ? ` · ${when}` : ''}`,
     recordedNote: 'This is the result of an earlier real run, not a new analysis.',
     notComparable: 'Not comparable to the paper.',
@@ -193,7 +196,7 @@ const en: ScannerResultsCopy = {
     async: 'The SmishX backend is not ready: the web server cannot reach it, or it reports it is not ready. The web never creates a result itself. An operator needs to start the service, then select “Kiểm tra lại kết nối” (Recheck connection).',
     smishx: 'Cannot analyze yet: no SmishX service is connected and there is no recording to replay. An operator needs to start the service, then select “Kiểm tra lại kết nối” (Recheck connection).',
     other: 'Cannot analyze yet: the model is not integrated into the backend.',
-    unknown: 'Unknown', offlineRecorded: 'Offline · recorded replay only', readyLive: 'Ready · Live agent', ready: 'Ready', notReady: 'Not ready',
+    unknown: 'Unknown', offlineRecorded: 'Offline · recorded replay only', readyLive: 'Ready · Live agent', readyExample: 'Ready · Example data (mock)', ready: 'Ready', notReady: 'Not ready',
     original: 'Original backend message',
   },
   notes: {
@@ -228,6 +231,7 @@ export function engineStateLabel(engine: EngineInfo | undefined, id: string, lan
   if (!engine) return t.unknown
   if (engine.mode === 'recorded') return t.offlineRecorded
   if (!engine.ready) return t.notReady
+  if (isExampleEngine(engine)) return t.readyExample
   return engine.mode === 'live' && id === 'smishx-agent' ? t.readyLive : t.ready
 }
 
@@ -248,6 +252,7 @@ const viScanner = {
   sampleNames: ['Lời nhắn', 'Ưu đãi', 'Yêu cầu xác minh'],
   samplesFootnote: 'Các mẫu chỉ để thử thao tác, chưa có nhãn hay kết luận từ model. Tên miền .example không phải liên kết.',
   compareModel: (model: string | undefined): ReactNode => <>Trong Compare, SmishX dùng model mặc định{model ? <>: <bdi>{model}</bdi></> : ''}. Kết quả từng engine hiện ngay khi engine đó xong; hai taxonomy không được gộp.</>,
+  exampleNotice: 'Dịch vụ phân tích đang trả dữ liệu mẫu (mock). Kết quả không phải là phân tích thật.',
   liveNotice: 'Live agent gửi nội dung SMS tới dịch vụ phân tích SmishX và các bên thứ ba mà dịch vụ dùng (hiện là Jina Reader và một API LLM). Dịch vụ này tải các URL trong tin trong sandbox cô lập. Chỉ dùng tin hư cấu hoặc tin không nhạy cảm.',
   recordedNotice: 'Dịch vụ phân tích đang offline. SmishX chỉ phát lại tin đã ghi, khớp chính xác từng ký tự; tin khác sẽ báo không có kết quả recorded.',
   submitHint: {
@@ -289,6 +294,7 @@ const enScanner: ScannerCopy = {
   sampleNames: ['Note', 'Offer', 'Verification request'],
   samplesFootnote: 'Samples only demonstrate the controls; they carry no label or verdict from a model. Domains ending in .example or .test are not real sites.',
   compareModel: (model: string | undefined): ReactNode => <>In Compare, SmishX uses its default model{model ? <>: <bdi>{model}</bdi></> : ''}. Each engine’s result appears as soon as that engine finishes; the two taxonomies are never merged.</>,
+  exampleNotice: 'The analysis service is returning example data (mock). Results are not real analyses.',
   liveNotice: 'The Live agent sends the SMS text to the SmishX analysis service and to the third parties it uses (currently Jina Reader and an LLM API). The service loads the URLs in the message inside an isolated sandbox. Use fictional or non-sensitive messages only.',
   recordedNotice: 'The analysis service is offline. SmishX only replays recorded messages, matched character for character; any other message reports that there is no recorded result.',
   submitHint: {
@@ -318,7 +324,7 @@ const enScanner: ScannerCopy = {
 export const scannerCopy: Record<Lang, ScannerCopy> = { vi: viScanner, en: enScanner }
 
 const viModel = {
-  status: { available: 'Khả dụng', rate_limited: 'Tạm hết hạn mức', unavailable: 'Không khả dụng' },
+  status: { not_checked: 'Chưa kiểm tra', available: 'Khả dụng', rate_limited: 'Tạm hết hạn mức', unavailable: 'Không khả dụng' },
   reason: 'Lý do:',
   quota: 'Hạn mức ước tính (backend tự đếm, nhà cung cấp có thể chặn sớm hơn):',
   remaining: (n: string) => ` còn khoảng ${n}`, perDay: (n: string) => ` / ${n} lượt mỗi ngày`, resets: (when: string) => `, đặt lại ${when}`,
@@ -331,7 +337,7 @@ const viModel = {
 }
 export type ModelCopy = typeof viModel
 const enModel: ModelCopy = {
-  status: { available: 'Available', rate_limited: 'Rate limited', unavailable: 'Unavailable' },
+  status: { not_checked: 'Not checked', available: 'Available', rate_limited: 'Rate limited', unavailable: 'Unavailable' },
   reason: 'Reason:',
   quota: 'Estimated quota (counted by the backend; the provider may block earlier):',
   remaining: (n: string) => ` about ${n} left`, perDay: (n: string) => ` / ${n} runs per day`, resets: (when: string) => `, resets ${when}`,

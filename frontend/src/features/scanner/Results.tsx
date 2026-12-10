@@ -5,6 +5,7 @@ import { Disclosure } from '../../components/motion/Patterns'
 import { motionTokens } from '../../lib/motion'
 import type { AnalysisResult, ApiError, AsyncAnalysis, EngineInfo } from '../../lib/api/client'
 import { engineName, isAsyncEngine } from './model'
+import { isExampleResult } from './exampleData'
 import type { Outcome } from './model'
 import type { Progress } from './asyncJob'
 import { langForEngine, langProps, locale } from '../../lib/lang'
@@ -165,10 +166,11 @@ export function ProvenanceBadge({ provenance, lang = 'vi' }: { provenance: Analy
   const t = resultsCopy[lang].provenance
   const when = provenance.run_at && !Number.isNaN(Date.parse(provenance.run_at)) ? new Date(provenance.run_at).toLocaleString(locale(lang), { dateStyle: 'short', timeStyle: 'short' }) : provenance.run_at
   const recorded = provenance.source === 'recorded'
+  const example = isExampleResult(provenance)
   return <div className="result-provenance" data-testid="provenance" data-source={provenance.source}>
-    <p className="provenance-run"><span className={`provenance-badge ${provenance.source}`}>{recorded ? t.recorded : t.live}</span>
-      <span className="provenance-detail">{recorded ? t.replay(provenance.model, when) : t.run(provenance.model, when)}</span></p>
-    {recorded && <p>{t.recordedNote}</p>}
+    <p className="provenance-run"><span className={`provenance-badge ${example ? 'example' : provenance.source}`}>{example ? t.example : recorded ? t.recorded : t.live}</span>
+      <span className="provenance-detail">{example ? t.exampleDetail(provenance.model) : recorded ? t.replay(provenance.model, when) : t.run(provenance.model, when)}</span></p>
+    {recorded && !example && <p>{t.recordedNote}</p>}
     {!provenance.comparable_to_paper && <p className="provenance-warning">{lang === 'en' && <TriangleAlert size={14} aria-hidden="true" />}{t.notComparable}</p>}
     {provenance.provider && <p className="provenance-provider">{t.provider} <bdi>{provenance.provider}</bdi></p>}
     <Deviations provenance={provenance} lang={lang} />
@@ -265,7 +267,7 @@ function SmishxResult({ outcome, engine, onInvestigate, noticeShownFor }: { outc
     <h3 className="result-engine-name">{engineName('smishx-agent')}</h3>
     <div className="verdict-banner" data-testid="verdict-banner" data-tone={tone}>
       <p className="result-label-caption">{o.captionAgent}</p>
-      {result.provenance?.source === 'recorded' && <p className="result-source-chip" data-testid="verdict-source">{t.provenance.recorded}</p>}
+      {(isExampleResult(result.provenance) || result.provenance?.source === 'recorded') && <p className="result-source-chip" data-testid="verdict-source">{isExampleResult(result.provenance) ? t.provenance.example : t.provenance.recorded}</p>}
       <p className={`result-verdict ${css}`} data-label={label}><Icon size={28} aria-hidden="true" />{shownLabel ?? o.noVerdict}</p>
       {label && label !== shownLabel && <p className="result-label-gloss">{o.labelRaw} <code>{label}</code></p>}
       {outcome.status === 'partial' && <p className="result-partial"><TriangleAlert size={14} aria-hidden="true" />{o.partial}</p>}

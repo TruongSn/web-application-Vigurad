@@ -12,6 +12,7 @@ import { ModelPicker } from './ModelPicker'
 import { slowAfterMs } from './asyncJob'
 import { HowItWorks } from './HowItWorks'
 import { engineName, idsForMode, isAsyncEngine, modes } from './model'
+import { isExampleEngine } from './exampleData'
 import { useScanner } from './useScanner'
 import { prepareInvestigation } from '../investigation/context'
 import type { PublishEngines } from '../../components/layout/FooterEngines'
@@ -100,7 +101,8 @@ export function Scanner() {
           }}>{item.name}</button>)}</div><p>{t.samplesFootnote}</p></fieldset>
           {asyncAgent && smishx && mode === 'deep' && <ModelPicker engine={smishx} value={scanner.model} onChange={scanner.chooseModel} disabled={pending} />}
           {asyncAgent && mode === 'compare' && <p className="scanner-agent-notice" data-testid="compare-model-note" lang="en">{te.compareModel(scanner.model)}</p>}
-          {agentMode === 'live' && <p className="scanner-agent-notice" data-testid="live-notice" lang="en">{te.liveNotice}</p>}
+          {agentMode === 'live' && !isExampleEngine(smishx) && <p className="scanner-agent-notice" data-testid="live-notice" lang="en">{te.liveNotice}</p>}
+          {agentMode !== null && isExampleEngine(smishx) && <p className="scanner-agent-notice" data-testid="example-notice" lang="en">{te.exampleNotice}</p>}
           {agentMode === 'recorded' && <p className="scanner-agent-notice" data-testid="recorded-notice" lang="en">{te.recordedNotice}</p>}
           <div className="scanner-submit-row"><m.button type="submit" className="button scanner-submit" aria-disabled={blocked} aria-describedby={`${fieldId}-submit-hint`} whileTap={reduced || blocked ? undefined : { scale: .98 }} transition={{ duration: motionTokens.duration.instant }}>
             {pending ? <><span aria-hidden="true" className="request-spinner" />{t.analyzing}</> : <><ScanLine size={18} aria-hidden="true" />{t.analyze}</>}
@@ -142,6 +144,6 @@ export function Scanner() {
           </div>
         </section>
       </div>} />
-    <aside className="scanner-boundary" {...langProps(lang)}><p>{agentMode === 'live' ? t.boundary.live : t.boundary.plain} {t.boundary.tail}</p></aside>
+    <aside className="scanner-boundary" {...langProps(lang)}><p>{agentMode === 'live' && !isExampleEngine(smishx) ? t.boundary.live : t.boundary.plain} {t.boundary.tail}</p></aside>
   </Container></div>
 }

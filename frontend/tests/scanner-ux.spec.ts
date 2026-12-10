@@ -56,7 +56,8 @@ for (const [scenario, tone] of [['completed', 'danger'], ['partial', 'danger']] 
     await page.setViewportSize({ width: 1440, height: 900 })
 
     const provenance = page.getByTestId('provenance')
-    for (const text of ['Live agent', 'gemini-3.5-flash', 'google-ai-studio', 'Not comparable to the paper.']) await expect(provenance).toContainText(text)
+    await expect(provenance).not.toContainText('Live')
+    for (const text of ['Example data (mock)', 'gemini-3.5-flash', 'google-ai-studio', 'Not comparable to the paper.']) await expect(provenance).toContainText(text)
     await provenance.getByText(/Deviations from the paper/).click()
     await expect(provenance).toContainText('not GPT-4o')
     await page.getByRole('button', { name: 'Response details' }).click()

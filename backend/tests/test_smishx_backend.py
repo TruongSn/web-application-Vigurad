@@ -10,7 +10,7 @@ import logging
 import httpx
 import pytest
 from fastapi.testclient import TestClient
-from mock_smishx_backend import TOKEN, create_mock_app
+from mock_smishx_backend import TOKEN, create_mock_app, finished
 
 from app.config import Settings
 from app.engines import EngineRegistry, ViGuardMLAdapter
@@ -221,6 +221,16 @@ def test_timeout_maps_to_504_and_offline_backend_is_not_ready():
     )
     down = post(offline)
     assert down.status_code == 503 and down.json()["error"]["code"] == "MODEL_NOT_READY"
+
+
+def test_mock_backend_declares_itself_as_example_data():
+    """The web labels results "Example data (mock)" only from these markers."""
+    client, _ = make()
+    engines = client.get("/api/v1/engines").json()["engines"]
+    smishx = next(item for item in engines if item["engine_id"] == "smishx-agent")
+    assert "example_data" in smishx["capabilities"]
+    job = finished({"id": "an_TESTONLY0001", "model": "gemini-3.5-flash"}, "completed")
+    assert job["provenance"]["endpoint_host"].endswith(".invalid")
 
 
 def test_engines_lists_models_limits_and_async_capability():

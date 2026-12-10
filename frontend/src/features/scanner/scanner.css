@@ -130,7 +130,7 @@
 .result-provenance p { margin: 4px 0 0; }
 .result-provenance > p:first-child { margin-top: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .provenance-badge { display: inline-block; padding: 2px 10px; border: 1px solid var(--brand); border-radius: 999px; color: var(--text); font-weight: 600; letter-spacing: .02em; }
-.provenance-badge.recorded { border-style: dashed; }
+.provenance-badge.recorded, .provenance-badge.example { border-style: dashed; }
 .result-label-gloss { margin: 0 0 8px; font-size: .75rem; color: var(--muted); }
 
 /* P7.A: SmishX async jobs. All backend text is rendered as plain text; these rules only style it. */

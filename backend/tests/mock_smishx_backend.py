@@ -127,6 +127,7 @@ ENGINE = {
         "page_text",
         "brand_search",
         "user_explanation",
+        "example_data",  # tells the web to label this backend as example data
     ],
     "max_text_codepoints": 1000,
     "ready": True,
@@ -280,7 +281,7 @@ def provenance(model: str):
         "source": "live",
         "model": model,
         "provider": "google-ai-studio",
-        "endpoint_host": "generativelanguage.googleapis.com",
+        "endpoint_host": "mock.invalid",  # marks results as example data
         "code_commit": "1261e6a0b2c3",
         "run_at": NOW,
         "comparable_to_paper": False,

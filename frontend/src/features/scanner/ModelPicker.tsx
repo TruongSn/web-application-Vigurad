@@ -1,12 +1,12 @@
 import { useId } from 'react'
-import { Check, Clock, Minus } from 'lucide-react'
+import { Check, CircleDashed, Clock, Minus } from 'lucide-react'
 import type { EngineInfo, ModelOption } from '../../lib/api/client'
 import { locale } from '../../lib/lang'
 import { modelCopy } from './copy'
 
 // The model picker only exists for SmishX, so it is always English.
 const t = modelCopy.en
-const statusMarks = { available: { tone: 'safe', Icon: Check }, rate_limited: { tone: 'caution', Icon: Clock }, unavailable: { tone: 'neutral', Icon: Minus } } as const
+const statusMarks = { not_checked: { tone: 'neutral', Icon: CircleDashed }, available: { tone: 'safe', Icon: Check }, rate_limited: { tone: 'caution', Icon: Clock }, unavailable: { tone: 'neutral', Icon: Minus } } as const
 const fmt = (value: number, options?: Intl.NumberFormatOptions) => value.toLocaleString(locale('en'), options)
 const percent = (value: number | null | undefined) => value === null || value === undefined ? '—' : `${fmt(value * 100, { maximumFractionDigits: 2 })}%`
 
@@ -42,13 +42,15 @@ export function ModelPicker({ engine, value, onChange, disabled }: { engine: Eng
     <p className="model-picker-hint">{t.hint}</p>
     <div className="model-list">{models.map(model => {
       const usable = model.ready && model.status === 'available'
-      const { tone, Icon } = statusMarks[model.status]
+      // The web never probes a local model server, so it does not repeat the backend's "available" for one.
+      const shown = model.kind === 'local' && model.status === 'available' ? 'not_checked' : model.status
+      const { tone, Icon } = statusMarks[shown]
       return <div key={model.model_id} className="model-row">
         <label className={`model-option ${model.status}`} data-testid={`model-option-${model.model_id}`}>
           <input type="radio" name={name} value={model.model_id} checked={model.model_id === value} disabled={!usable} onChange={() => onChange(model.model_id)} />
           <span className="model-title"><span className="model-name"><bdi>{model.display_name}</bdi>{model.model_id === engine.default_model && <em>{t.default}</em>}</span>
             <span className="model-meta"><bdi>{model.provider}</bdi> · {model.kind === 'local' ? t.local : t.api}{model.capabilities.includes('vision') ? t.vision : t.noVision}</span></span>
-          <span className={`model-status ${model.status}`} data-tone={tone} data-testid={`model-status-${model.model_id}`}><Icon size={14} aria-hidden="true" />{t.status[model.status]}</span>
+          <span className={`model-status ${shown}`} data-tone={tone} data-testid={`model-status-${model.model_id}`}><Icon size={14} aria-hidden="true" />{t.status[shown]}</span>
         </label>
         {!usable && model.model_id !== value && <ModelDetails model={model} />}
       </div>
