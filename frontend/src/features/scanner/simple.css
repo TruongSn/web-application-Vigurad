@@ -35,7 +35,9 @@
 .simple-verdict[data-tone='failed'] { color: var(--s-ink); background: #eef1f2; }
 .simple-result h3 { font-size: 1.75rem; line-height: 1.3; }
 .simple-result ul { display: grid; gap: .75rem; padding-left: 24px; list-style: disc; }
-.simple-source { font-weight: 700; }
+.simple-source { display: grid; gap: .5rem; justify-items: start; }
+.simple-source-label { display: inline-flex; align-items: center; gap: .5rem; padding: 4px 12px; font-weight: 700; border: 2px solid var(--s-ink); border-radius: var(--radius-control); }
+.simple-source-label > svg { flex: 0 0 auto; }
 .simple-toggle-row { padding-top: 1.5rem; }
 .simple-toggle-row.is-technical { max-width: none; padding: 0 0 1.5rem; }
 .simple-toggle { line-height: 1.5; }

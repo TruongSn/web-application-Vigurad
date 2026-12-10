@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { Check, Circle, Info, LoaderCircle, Minus, TriangleAlert, X } from 'lucide-react'
+import { Check, Circle, History, Info, LoaderCircle, Minus, Radio, TriangleAlert, X } from 'lucide-react'
 import type { ApiError } from '../../lib/api/client'
 import { slowAfterMs } from './asyncJob'
 import type { Progress } from './asyncJob'
@@ -13,6 +13,7 @@ type Tone = 'danger' | 'safe' | 'unsure' | 'failed'
 type StepState = keyof typeof t.progress.state
 
 const stepIcons = { done: Check, current: LoaderCircle, waiting: Circle, problem: X, unchecked: Minus }
+const sourceIcons = { live: Radio, recorded: History }
 const toneIcons = { danger: TriangleAlert, safe: Check, unsure: Info, failed: Info }
 
 // Only what the job reports: a step is ticked when the backend reported it completed.
@@ -98,6 +99,7 @@ export function SimpleScanner({ scanner }: { scanner: Scanner }) {
   const error = !touched || !scanner.validation ? '' : !text.trim() ? t.validation.blank : Array.from(text).length > scanner.max ? t.validation.tooLong : t.validation.unreadable
   const view = viewFor(analysis)
   const Icon = toneIcons[view?.tone ?? 'failed']
+  const SourceIcon = sourceIcons[view?.source ?? 'live']
 
   return <div className="simple" lang="en" data-testid="simple-scanner">
     <header><h1>{t.title}</h1><p>{t.subtitle}</p></header>
@@ -130,7 +132,10 @@ export function SimpleScanner({ scanner }: { scanner: Scanner }) {
       </div>
       <h3>{t.adviceTitle}</h3>
       <ul data-testid="simple-advice">{view.advice.map(item => <li key={item}>{item}</li>)}</ul>
-      {view.source && <p data-testid="simple-source" className="simple-source">{t.source[view.source]}</p>}
+      {view.source && <div className="simple-source">
+        <p data-testid="simple-source">{t.source[view.source]}</p>
+        <p className="simple-source-label" data-testid="simple-source-label" data-source={view.source}><SourceIcon size={24} aria-hidden="true" />{t.sourceLabel[view.source]}</p>
+      </div>}
       <button type="button" className="simple-button secondary" onClick={() => { scanner.changeText(''); setTouched(false); input.current?.focus() }}>{t.again}</button>
     </section>}
   </div>

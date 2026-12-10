@@ -71,6 +71,7 @@ export const simpleCopy = {
     ],
   },
   source: { live: 'Result from the analysis service', recorded: 'Saved example, not a new check' },
+  sourceLabel: { live: 'Live check', recorded: 'Recorded example' },
   openTechnical: 'Technical details (for researchers)',
   closeTechnical: 'Back to simple view',
 }
