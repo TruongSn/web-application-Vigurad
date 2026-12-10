@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test'
 import { markInvestigationFixture, setupInvestigation } from './fixtures/investigation'
+import { openTechnicalDetails } from './fixtures/technical'
 
 test('mobile current-page navigation returns focus to visible content', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto('/scanner')
+  await page.goto('/scanner'); await openTechnicalDetails(page)
   const menu = page.getByRole('button', { name: 'Menu', exact: true })
   await menu.focus(); await page.keyboard.press('Enter')
   const current = page.getByRole('navigation', { name: 'Điều hướng mobile' }).getByRole('link', { name: 'Scanner', exact: true })
@@ -18,7 +19,7 @@ test('mobile current-page navigation returns focus to visible content', async ({
 test('live not-ready Scanner explains blocked action and links to the selected research', async ({ page }) => {
   const posts: string[] = []
   page.on('request', request => { if (request.method() === 'POST') posts.push(request.url()) })
-  await page.goto('/scanner')
+  await page.goto('/scanner'); await openTechnicalDetails(page)
   await expect(page.getByText('Đã kết nối API v1')).toBeVisible()
   let submit = page.getByRole('button', { name: 'Phân tích SMS', exact: true })
   await expect(submit).toHaveAccessibleDescription('Chưa thể phân tích: engine được chọn chưa sẵn sàng.')

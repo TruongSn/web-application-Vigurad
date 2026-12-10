@@ -2,6 +2,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { engines, result } from './fixtures/scanner'
+import { openTechnicalDetails } from './fixtures/technical'
 
 test.use({ viewport: { width: 1440, height: 1000 } })
 const sms = 'TEST ONLY tin nhắn hư cấu'
@@ -25,7 +26,7 @@ async function mock(page: Page, mode: 'live' | 'recorded') {
   await page.route('**/api/v1/engines', route => route.fulfill({ json: { engines: engines(false, true).map(item => item.engine_id === 'smishx-agent' ? { ...item, mode, labels: ['legitimate', 'phishing_or_spam'], max_text_codepoints: 1000 } : item) } }))
 }
 async function openDeep(page: Page) {
-  await page.goto('/scanner'); await connected(page)
+  await page.goto('/scanner'); await openTechnicalDetails(page); await connected(page)
   await page.getByRole('tab', { name: 'Deep', exact: true }).click()
 }
 
@@ -86,7 +87,7 @@ test('TEST ONLY worker offline with no recordings is plain not-ready', async ({ 
 
 test('TEST ONLY Quick mode does not show SmishX notices', async ({ page }) => {
   await mock(page, 'live')
-  await page.goto('/scanner'); await connected(page)
+  await page.goto('/scanner'); await openTechnicalDetails(page); await connected(page)
   await expect(page.getByTestId('live-notice')).toHaveCount(0)
 })
 
@@ -138,7 +139,7 @@ test('TEST ONLY engine notes claim nothing the response does not say', async ({ 
 
 test('TEST ONLY How it works is collapsed, only for agent modes, and states the boundaries', async ({ page }) => {
   await mock(page, 'recorded')
-  await page.goto('/scanner'); await connected(page)
+  await page.goto('/scanner'); await openTechnicalDetails(page); await connected(page)
   await expect(page.getByTestId('how-it-works')).toHaveCount(0)
   await page.getByRole('tab', { name: 'Deep', exact: true }).click()
   const how = page.getByTestId('how-it-works')

@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { readFile, readdir } from 'node:fs/promises'
 import { fictionalSms, labelFixture, ready, result } from './fixtures/scanner'
+import { openTechnicalDetails } from './fixtures/technical'
 
 const field = (page: Page) => page.getByRole('textbox', { name: 'Tin nhắn SMS' })
 const submit = (page: Page) => page.getByRole('button', { name: 'Phân tích SMS', exact: true })
@@ -31,7 +32,7 @@ test('live backend: Quick/Deep/Compare show real not-ready and never send gated 
   page.on('pageerror', error => errors.push(error.message))
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()) })
   page.on('request', request => { if (/\/api\/v1\/(analyze|compare)$/.test(request.url())) analyses++ })
-  await page.goto('/scanner'); await connected(page)
+  await page.goto('/scanner'); await openTechnicalDetails(page); await connected(page)
   await page.setViewportSize({ width: 1440, height: 1000 })
   for (const mode of ['Quick', 'Deep', 'Compare']) {
     await page.getByRole('tab', { name: mode, exact: true }).click()
@@ -47,7 +48,7 @@ test('live backend: Quick/Deep/Compare show real not-ready and never send gated 
 })
 
 test('Unicode codepoints, exact contract limits and contextual validation', async ({ page }) => {
-  await ready(page); await page.goto('/scanner'); await connected(page)
+  await ready(page); await page.goto('/scanner'); await openTechnicalDetails(page); await connected(page)
   await expect(field(page)).toHaveAttribute('aria-invalid', 'false')
   await submit(page).click()
   await expect(field(page)).toBeFocused()
@@ -69,7 +70,7 @@ test('Unicode codepoints, exact contract limits and contextual validation', asyn
 })
 
 test('sample selection, clear, keyboard modes and shared indicator preserve one textarea', async ({ page }) => {
-  await page.goto('/scanner'); await connected(page)
+  await page.goto('/scanner'); await openTechnicalDetails(page); await connected(page)
   await page.getByRole('button', { name: 'Yêu cầu xác minh', exact: true }).click()
   await expect(field(page)).toHaveValue(/Ví dụ hư cấu:/)
   const text = await field(page).inputValue()
@@ -97,7 +98,7 @@ for (const label of ['Safe', 'Advertisement', 'Scam']) test(`TEST ONLY Quick ren
   await ready(page)
   let received: unknown
   await page.route('**/api/v1/analyze', route => { received = route.request().postDataJSON(); return route.fulfill({ json: result('viguard-ml', label) }) })
-  await page.goto('/scanner'); await connected(page)
+  await page.goto('/scanner'); await openTechnicalDetails(page); await connected(page)
   await field(page).fill(fictionalSms); await submit(page).click()
   await expect(page.locator('.result-verdict')).toHaveText(label)
   await expect(page.getByText('Engine không cung cấp giải thích')).toBeVisible()
@@ -113,7 +114,7 @@ test('TEST ONLY Deep retains native verdict, inert evidence, explanation and raw
   agent.evidence = [{ id: 'test-ev', kind: 'Tên miền kiểm thử', source: 'https://untrusted.example/path', status: 'available', summary: 'TEST ONLY: bằng chứng minh họa, không có URL nào được truy cập.' }]
   agent.prediction!.scores = { 'native-score': 0.314159 }
   await page.route('**/api/v1/analyze', route => route.fulfill({ json: agent }))
-  await page.goto('/scanner'); await connected(page)
+  await page.goto('/scanner'); await openTechnicalDetails(page); await connected(page)
   await page.getByRole('tab', { name: 'Deep', exact: true }).click()
   await deepField(page).fill(fictionalSms); await deepSubmit(page).click()
   await expect(page.locator('.result-verdict')).toHaveText('Phishing verdict (test)')
@@ -139,7 +140,7 @@ test('TEST ONLY Compare keeps successful partial results with one ready engine',
       { engine_id: 'smishx-agent', status: 'error', error: { code: 'MODEL_NOT_READY', message: 'TEST ONLY' } },
     ],
   } }))
-  await page.goto('/scanner'); await connected(page)
+  await page.goto('/scanner'); await openTechnicalDetails(page); await connected(page)
   await page.getByRole('tab', { name: 'Compare', exact: true }).click()
   await field(page).fill(fictionalSms); await expect(submit(page)).toHaveAttribute('aria-disabled', 'false')
   await submit(page).click(); await expect(page.getByText('Đã nhận kết quả một phần', { exact: true })).toBeVisible()
@@ -160,7 +161,7 @@ test('TEST ONLY Compare shows different native verdicts and total failure indepe
       ? { engine_id: id, status: 'error', error: { code: id === 'viguard-ml' ? 'MODEL_NOT_READY' : 'UPSTREAM_TIMEOUT', message: 'TEST ONLY' } }
       : { engine_id: id, status: 'completed', result: result(id, id === 'viguard-ml' ? 'Safe' : 'Phishing verdict (test)') }),
   } }))
-  await page.goto('/scanner'); await connected(page)
+  await page.goto('/scanner'); await openTechnicalDetails(page); await connected(page)
   await page.getByRole('tab', { name: 'Compare', exact: true }).click()
   await field(page).fill(fictionalSms); await submit(page).click()
   await expect(page.locator('.result-verdict')).toHaveText(['Safe', 'Phishing verdict (test)'])
@@ -176,7 +177,7 @@ test('TEST ONLY duplicate submit is gated, pending can cancel and explicit retry
     calls++; if (calls === 1) await gate.promise
     await route.fulfill({ json: result() }).catch(() => {})
   })
-  await page.goto('/scanner'); await connected(page)
+  await page.goto('/scanner'); await openTechnicalDetails(page); await connected(page)
   await field(page).fill(fictionalSms); await submit(page).click()
   await expect(page.getByRole('progressbar')).toBeVisible()
   await page.locator('form').dispatchEvent('submit'); await page.locator('form').dispatchEvent('submit')
@@ -200,7 +201,7 @@ test('TEST ONLY stale responses cannot replace edited SMS or a new mode response
     if (request.engine_id === 'viguard-ml') { started = true; await old.promise }
     await route.fulfill({ json: result(request.engine_id, request.engine_id === 'viguard-ml' ? 'Scam' : 'Latest agent verdict (test)') }).catch(() => {})
   })
-  await page.goto('/scanner'); await connected(page)
+  await page.goto('/scanner'); await openTechnicalDetails(page); await connected(page)
   await field(page).fill('Old TEST ONLY'); await submit(page).click(); await expect.poll(() => started).toBe(true)
   await field(page).fill('New TEST ONLY'); await expect(page.getByRole('progressbar')).toHaveCount(0)
   await page.getByRole('tab', { name: 'Deep', exact: true }).click(); await deepSubmit(page).click()
@@ -213,7 +214,7 @@ test('TEST ONLY stale responses cannot replace edited SMS or a new mode response
 })
 
 test('TEST ONLY browser deadline returns timeout without claiming server cancellation', async ({ page }) => {
-  await ready(page); await page.goto('/scanner'); await connected(page)
+  await ready(page); await page.goto('/scanner'); await openTechnicalDetails(page); await connected(page)
   await page.evaluate(() => { const original = AbortSignal.timeout.bind(AbortSignal); AbortSignal.timeout = ms => original(Math.min(ms, 100)) })
   const gate = Promise.withResolvers<void>()
   await page.route('**/api/v1/analyze', async route => { await gate.promise; await route.fulfill({ json: result() }).catch(() => {}) })
@@ -230,7 +231,7 @@ for (const failure of ['network', 'api', 'malformed', 'invalid-schema']) test(`T
     ? route.fulfill({ status: 429, json: { error: { code: 'RATE_LIMITED', message: 'TEST ONLY' }, engine_id: 'viguard-ml' } })
     : failure === 'malformed' ? route.fulfill({ status: 200, contentType: 'text/html', body: '<html>TEST ONLY bad response</html>' })
       : route.fulfill({ json: { ...result(), evidence: [{ status: 'fake' }] } }))
-  await page.goto('/scanner'); await connected(page)
+  await page.goto('/scanner'); await openTechnicalDetails(page); await connected(page)
   await field(page).fill(fictionalSms); await submit(page).click()
   await expect(page.getByRole('heading', { name: failure === 'network' ? 'Mất kết nối khi gửi tin nhắn' : failure === 'api' ? 'Engine đang bận' : 'Phản hồi chưa đúng định dạng' })).toBeVisible()
   await expect(field(page)).toHaveValue(fictionalSms); await expect(page.locator('.result-verdict')).toHaveCount(0)
@@ -246,7 +247,7 @@ for (const failure of ['network', 'api', 'malformed', 'invalid-schema']) test(`T
 test('mobile, reduced motion, contrast and keyboard remain usable; capture live evidence', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   for (const width of [375, 390, 768, 1440]) {
-    await page.setViewportSize({ width, height: 1000 }); await page.goto('/scanner'); await connected(page)
+    await page.setViewportSize({ width, height: 1000 }); await page.goto('/scanner'); await openTechnicalDetails(page); await connected(page)
     for (const mode of ['Quick', 'Deep', 'Compare']) {
       await page.getByRole('tab', { name: mode, exact: true }).click()
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
@@ -284,7 +285,7 @@ test('mobile, reduced motion, contrast and keyboard remain usable; capture live 
 })
 
 test('production Scanner has no test fixtures or playground imports', async ({ page }) => {
-  await page.goto('http://127.0.0.1:4173/scanner')
+  await page.goto('http://127.0.0.1:4173/scanner'); await openTechnicalDetails(page)
   await expect(page.getByRole('heading', { name: 'Scanner SMS', exact: true })).toBeVisible()
   await expect(page.getByText('Đã kết nối API v1')).toBeVisible()
   for (const file of (await readdir('dist/assets')).filter(name => name.endsWith('.js'))) {
@@ -297,7 +298,7 @@ test('production Scanner has no test fixtures or playground imports', async ({ p
 
 test('record live sample and mode interaction without pretending inference', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, recordVideo: { dir: 'test-results/scanner-review/video', size: { width: 1440, height: 1000 } } })
-  const page = await context.newPage(); await page.goto('http://127.0.0.1:5173/scanner'); await connected(page)
+  const page = await context.newPage(); await page.goto('http://127.0.0.1:5173/scanner'); await openTechnicalDetails(page); await connected(page)
   await page.getByRole('button', { name: 'Yêu cầu xác minh', exact: true }).click()
   await page.getByRole('tab', { name: 'Deep', exact: true }).click()
   await page.getByRole('tab', { name: 'Compare', exact: true }).click()

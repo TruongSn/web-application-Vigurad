@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { openTechnicalDetails } from './fixtures/technical'
 
 for (const width of [1440, 390]) {
   test(`existing synthetic samples fill only local input with mouse and keyboard at ${width}px`, async ({ page }) => {
@@ -6,7 +7,7 @@ for (const width of [1440, 390]) {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     const sent: string[] = []
     page.on('request', request => { if (request.method() === 'POST') sent.push(request.url()) })
-    await page.goto('/scanner')
+    await page.goto('/scanner'); await openTechnicalDetails(page)
     await expect(page.getByText('Đã kết nối API v1', { exact: true })).toBeVisible()
     const field = page.getByRole('textbox', { name: 'Tin nhắn SMS', exact: true })
     await expect(page.getByText('Các mẫu chỉ để thử thao tác, chưa có nhãn hay kết luận từ model. Tên miền .example không phải liên kết.', { exact: true })).toBeVisible()

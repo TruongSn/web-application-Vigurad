@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { m, useReducedMotion } from 'motion/react'
 import { Link, useLocation, useNavigate, useOutletContext } from 'react-router'
-import { RefreshCw, ScanLine, X } from 'lucide-react'
+import { ChevronDown, ChevronUp, RefreshCw, ScanLine, X } from 'lucide-react'
 import { Container } from '../../components/ui/Primitives'
 import { Tabs } from '../../components/ui/Tabs'
 import { motionTokens } from '../../lib/motion'
@@ -11,6 +11,8 @@ import { EngineAvailability, EngineOutcome, ErrorState, JobProgress } from './Re
 import { ModelPicker } from './ModelPicker'
 import { slowAfterMs } from './asyncJob'
 import { HowItWorks } from './HowItWorks'
+import { SimpleScanner } from './SimpleScanner'
+import { simpleCopy } from './simpleCopy'
 import { engineName, idsForMode, isAsyncEngine, modes } from './model'
 import { useScanner } from './useScanner'
 import { prepareInvestigation } from '../investigation/context'
@@ -36,6 +38,12 @@ export function Scanner() {
   const navigate = useNavigate()
   const scanner = useScanner(location.state?.scannerResumeKey)
   const [touched, setTouched] = useState(false)
+  // Layer 1 is the plain view; the technical view opens on request, or when returning from Investigation.
+  const [technical, setTechnical] = useState(scanner.resumed)
+  const toggleButton = useRef<HTMLButtonElement>(null)
+  const toggled = useRef(false)
+  // The button moves between the two views, so keyboard focus is put back on it.
+  useEffect(() => { if (toggled.current) { toggled.current = false; toggleButton.current?.focus() } }, [technical])
   const [sample, setSample] = useState('')
   const fieldId = useId()
   const input = useRef<HTMLTextAreaElement>(null)
@@ -67,12 +75,29 @@ export function Scanner() {
     : analysis.status === 'cancelled' ? t.announce.cancelled
       : analysis.status === 'error' ? t.announce.failed : ''
 
+  function toggleTechnical() {
+    // The plain view is SmishX only. An untouched technical view opens on its usual Quick tab.
+    if (technical) scanner.changeMode('deep')
+    else if (!scanner.text && analysis.status === 'idle') scanner.changeMode('quick')
+    toggled.current = true
+    setTechnical(!technical)
+  }
+
+  const toggle = <div className={`simple-toggle-row ${technical ? 'is-technical' : ''}`} lang="en">
+    <button ref={toggleButton} type="button" className="simple-toggle" aria-expanded={technical} onClick={toggleTechnical}>
+      {technical ? <ChevronUp size={24} aria-hidden="true" /> : <ChevronDown size={24} aria-hidden="true" />}{technical ? simpleCopy.closeTechnical : simpleCopy.openTechnical}
+    </button>
+  </div>
+
   return <div className="scanner" data-testid="scanner"><Container>
+    {!technical && <><SimpleScanner scanner={scanner} />{toggle}</>}
+    {technical && <>
     <header className="scanner-heading"><div><h1>{tv.title}</h1><p>{tv.subtitle}</p></div>
       <div className="scanner-connection"><span className="scanner-connection-text"><span aria-hidden="true" className={`engine-dot ${connection.status === 'connected' ? 'ready' : ''}`} />{connection.status === 'checking' ? 'Đang kiểm tra kết nối…' : connection.status === 'connected' ? 'Đã kết nối API v1' : 'Chưa kết nối được backend.'}</span>
         <button type="button" className="scanner-text-button" aria-disabled={connection.status === 'checking' || pending} onClick={scanner.refresh}><RefreshCw size={14} aria-hidden="true" />Kiểm tra lại kết nối</button>
       </div>
     </header>
+    {toggle}
     <div className="scanner-announcer" role="status" aria-live="polite" aria-atomic="true" {...langProps(lang)}>{announcement}</div>
     <Tabs label="Chế độ phân tích" className="scanner-tabs" selectedIndex={modes.findIndex(item => item.id === mode)} onSelect={index => scanner.changeMode(modes[index].id)}
       items={modes.map(item => ({ label: item.label, content: <div className="scanner-mode-intro" {...langProps(item.lang)}><p className="scanner-mode-description">{item.description}</p><p className="scanner-mode-availability">{(() => { const m = scannerCopy[item.lang].mode; return connection.status === 'checking' ? m.checking : connection.status === 'disconnected' ? m.disconnected : !scanner.canRun ? m.notReady : mode === 'compare' && scanner.selected.some(engine => !engine.ready) ? m.partial : m.ready })()}</p>{item.id !== 'quick' && <HowItWorks agentMode={smishx?.ready ? smishx.mode : null} />}</div> }))}
@@ -143,5 +168,6 @@ export function Scanner() {
         </section>
       </div>} />
     <aside className="scanner-boundary" {...langProps(lang)}><p>{agentMode === 'live' ? t.boundary.live : t.boundary.plain} {t.boundary.tail}</p></aside>
+    </>}
   </Container></div>
 }

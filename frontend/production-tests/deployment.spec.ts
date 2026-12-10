@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { openTechnicalDetails } from '../tests/fixtures/technical'
 
 // Real production transport only. No model, research or response fixtures.
 for (const width of [1440, 390]) {
@@ -20,7 +21,7 @@ for (const width of [1440, 390]) {
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
       await page.screenshot({ path: info.outputPath(`${route.replaceAll('/', '-') || 'home'}-${width}.png`), fullPage: true })
     }
-    await page.goto('/scanner')
+    await page.goto('/scanner'); await openTechnicalDetails(page)
     await expect(page.getByText('Đã kết nối API v1')).toBeVisible()
     const input = page.getByRole('textbox', { name: 'Tin nhắn SMS' })
     await input.focus()

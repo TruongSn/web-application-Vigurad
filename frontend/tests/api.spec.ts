@@ -1,10 +1,11 @@
 import { expect, test } from '@playwright/test'
+import { openTechnicalDetails } from './fixtures/technical'
 
 test('browser connects to real FastAPI and displays honest readiness', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()) })
-  await page.goto('/scanner')
+  await page.goto('/scanner'); await openTechnicalDetails(page)
   await expect(page.getByText('Đã kết nối API v1')).toBeVisible()
   await expect(page.getByTestId('availability-viguard-ml')).toContainText('Chưa sẵn sàng')
   await page.getByRole('tab', { name: 'Compare', exact: true }).click()
@@ -21,7 +22,7 @@ test('browser connects to real FastAPI and displays honest readiness', async ({ 
 })
 
 test('typed client receives real analyze 503, compare errors and validation errors', async ({ page }) => {
-  await page.goto('/scanner')
+  await page.goto('/scanner'); await openTechnicalDetails(page)
   const result = await page.evaluate(async () => {
     const path = '/src/lib/api/client.ts'
     const { api } = await import(path)
@@ -43,7 +44,7 @@ test('typed client receives real analyze 503, compare errors and validation erro
 
 test('network failure recovers with keyboard retry; no stale loading', async ({ page }) => {
   await page.route('**/api/v1/health', route => route.abort('failed'))
-  await page.goto('/scanner')
+  await page.goto('/scanner'); await openTechnicalDetails(page)
   await expect(page.getByText('Chưa kết nối được backend.', { exact: true })).toBeVisible()
   await page.unroute('**/api/v1/health')
   const retry = page.getByRole('button', { name: 'Kiểm tra lại kết nối' })
@@ -54,7 +55,7 @@ test('network failure recovers with keyboard retry; no stale loading', async ({ 
 })
 
 test('deadline, user cancellation, network and malformed response remain distinct', async ({ page }) => {
-  await page.goto('/scanner')
+  await page.goto('/scanner'); await openTechnicalDetails(page)
   await expect(page.getByText('Đã kết nối API v1')).toBeVisible()
   await page.route('**/api/v1/health', async route => {
     await new Promise(resolve => setTimeout(resolve, 300))
@@ -90,7 +91,7 @@ test('deadline, user cancellation, network and malformed response remain distinc
 })
 
 test('compare client preserves partial response without remapping labels (TEST ONLY transport fixture)', async ({ page }) => {
-  await page.goto('/scanner')
+  await page.goto('/scanner'); await openTechnicalDetails(page)
   const fixture = {
     status: 'partial', engines: [
       { engine_id: 'viguard-ml', status: 'error', error: { code: 'MODEL_NOT_READY', message: 'TEST ONLY' } },
@@ -114,7 +115,7 @@ test('foundation responsive and reduced-motion state; capture desktop/mobile', a
   await page.emulateMedia({ reducedMotion: 'reduce' })
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 960 })
-    await page.goto('/scanner')
+    await page.goto('/scanner'); await openTechnicalDetails(page)
     await expect(page.getByText('Đã kết nối API v1')).toBeVisible()
     await page.evaluate(() => document.fonts.ready)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)

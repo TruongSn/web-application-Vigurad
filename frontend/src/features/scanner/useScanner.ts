@@ -17,7 +17,7 @@ type Analysis = { status: 'idle' | 'cancelled' } | { status: 'pending'; progress
 export function useScanner(resumeKey?: unknown) {
   const [resume] = useState(() => readInvestigation(resumeKey))
   const [text, setText] = useState(resume.status === 'ready' ? resume.context.text : '')
-  const [mode, setMode] = useState<Mode>(resume.status === 'ready' ? resume.context.mode : 'quick')
+  const [mode, setMode] = useState<Mode>(resume.status === 'ready' ? resume.context.mode : 'deep')
   const [connection, setConnection] = useState<Connection>({ status: 'checking', engines: [] })
   const [attempt, setAttempt] = useState(0)
   const [analysis, setAnalysis] = useState<Analysis>(resume.status === 'ready' ? resume.context.analysis : { status: 'idle' })
@@ -184,5 +184,5 @@ export function useScanner(resumeKey?: unknown) {
       if (current === revision.current) active.current = null
     }
   }
-  return { text, mode, model, asyncAgent, chooseModel: setChosenModel, connection, analysis, selected, canRun, max, validation, changeText, changeMode, refresh: () => refresh(), run, cancel }
+  return { resumed: resume.status === 'ready', text, mode, model, asyncAgent, chooseModel: setChosenModel, connection, analysis, selected, canRun, max, validation, changeText, changeMode, refresh: () => refresh(), run, cancel }
 }

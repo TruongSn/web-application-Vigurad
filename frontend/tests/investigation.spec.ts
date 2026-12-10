@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test'
 import { readdir, readFile } from 'node:fs/promises'
 import { ready } from './fixtures/scanner'
 import { investigationResult, investigationSms, markInvestigationFixture, setupInvestigation } from './fixtures/investigation'
+import { openTechnicalDetails } from './fixtures/technical'
 
 test.use({ viewport: { width: 1440, height: 1000 } })
 const inspector = (page: Page) => page.getByTestId('evidence-inspector-content')
@@ -35,6 +36,7 @@ test('live direct entry has honest empty state, no inference, and responsive lay
   }
   expect(api).toEqual([])
   await page.getByRole('link', { name: 'Mở Scanner', exact: true }).click()
+  await openTechnicalDetails(page)
   await expect(page.getByText('Đã kết nối API v1')).toBeVisible()
   await expect(page.getByText('Engine chưa sẵn sàng để phân tích')).toBeVisible()
   expect(api.every(url => !/\/(analyze|compare)$/.test(url))).toBe(true)
@@ -139,7 +141,7 @@ test('TEST ONLY Compare partial handoff restores input and independent outcomes 
     { engine_id: 'viguard-ml', status: 'error', error: { code: 'MODEL_NOT_READY', message: 'TEST ONLY not ready' } },
     { engine_id: 'smishx-agent', status: 'partial', result: response },
   ] } }) })
-  await page.goto('/scanner'); await page.getByText('Đã kết nối API v1').waitFor()
+  await page.goto('/scanner'); await openTechnicalDetails(page); await page.getByText('Đã kết nối API v1').waitFor()
   await page.getByRole('tab', { name: 'Compare', exact: true }).click()
   await page.getByRole('textbox', { name: 'Tin nhắn SMS' }).fill(investigationSms)
   await page.getByRole('button', { name: 'Phân tích SMS', exact: true }).click()

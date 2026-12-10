@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { openTechnicalDetails } from './fixtures/technical'
 
 test('routes, navigation and local fonts work without runtime errors', async ({ page }) => {
   const errors: string[] = []; const failures: string[] = []
@@ -6,6 +7,7 @@ test('routes, navigation and local fonts work without runtime errors', async ({ 
   page.on('response', response => { if (response.status() >= 400) failures.push(response.url()) })
   for (const [route, title] of [['/', 'Đọc kỹ hơn.'], ['/scanner', 'Scanner'], ['/investigation', 'Investigation'], ['/research', 'Research']]) {
     await page.goto(route)
+    if (route === '/scanner') await openTechnicalDetails(page)
     await expect(page.getByRole('heading', { level: 1 }).first()).toContainText(title)
     if (route === '/scanner') await expect(page.getByText('Đã kết nối API v1')).toBeVisible()
     else if (route === '/investigation') await expect(page.getByTestId('investigation-empty')).toBeVisible()

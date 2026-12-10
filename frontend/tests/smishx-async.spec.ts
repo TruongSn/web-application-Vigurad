@@ -3,6 +3,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { resolve } from 'node:path'
+import { openTechnicalDetails } from './fixtures/technical'
 
 test.use({ baseURL: 'http://127.0.0.1:5174', viewport: { width: 1440, height: 1100 } })
 const MOCK = 'http://127.0.0.1:8765'
@@ -23,7 +24,7 @@ async function open(page: Page, tab: 'Deep' | 'Compare' = 'Deep') {
     const body = await (await page.request.get('http://127.0.0.1:8001/api/v1/engines')).json()
     return body.engines.find((engine: { engine_id: string }) => engine.engine_id === 'smishx-agent')?.ready
   }).toBe(true)
-  await page.goto('/scanner')
+  await page.goto('/scanner'); await openTechnicalDetails(page)
   await expect(page.getByText('Đã kết nối API v1')).toBeVisible()
   await page.getByRole('tab', { name: tab, exact: true }).click()
 }
@@ -167,7 +168,7 @@ for (const [scenario, title, retry] of failures) {
 test('offline backend: not ready, analysis disabled, no invented result', async ({ page, request }) => {
   await request.post(`${MOCK}/__admin/mode/offline`)
   await page.waitForTimeout(1300)
-  await page.goto('/scanner')
+  await page.goto('/scanner'); await openTechnicalDetails(page)
   await expect(page.getByText('Đã kết nối API v1')).toBeVisible()
   await page.getByRole('tab', { name: 'Deep', exact: true }).click()
   await field(page).fill(sms('completed'))
@@ -282,11 +283,12 @@ test('footer reports the real state of the selected engines, never a fixed sente
 test('footer never says ready when the engine is not, or when the API cannot be reached', async ({ page, request }) => {
   await request.post(`${MOCK}/__admin/mode/offline`)
   await page.waitForTimeout(1300)
-  await page.goto('/scanner')
+  await page.goto('/scanner'); await openTechnicalDetails(page)
   await page.getByRole('tab', { name: 'Deep', exact: true }).click()
   await expect(footer(page)).toHaveText('SmishX Agent: Not ready')
   await page.route('**/api/v1/engines', route => route.abort())
   await page.reload()
+  await openTechnicalDetails(page)
   await expect(footer(page)).toHaveText('Engine: chưa xác định (mất kết nối)')
   // The footer must not repeat the Scanner's own sentences, or the page states the same thing twice.
   await expect(page.getByText('Chưa kết nối được backend.', { exact: true })).toHaveCount(1)

@@ -2,6 +2,7 @@
 import type { Page } from '@playwright/test'
 import type { AnalysisResult } from '../../src/lib/api/client'
 import { ready, result } from './scanner'
+import { openTechnicalDetails } from './technical'
 
 export const investigationSms = 'TEST ONLY: Tin nhắn hư cấu cần đọc lại, không truy cập dieu-tra.example.'
 
@@ -25,7 +26,7 @@ export function investigationResult(count = 4): AnalysisResult {
 export async function setupInvestigation(page: Page, response = investigationResult()) {
   await ready(page)
   await page.route('**/api/v1/analyze', route => route.fulfill({ json: response }))
-  await page.goto('/scanner')
+  await page.goto('/scanner'); await openTechnicalDetails(page)
   await page.getByText('Đã kết nối API v1').waitFor()
   await page.getByRole('tab', { name: 'Deep', exact: true }).click()
   await page.getByRole('textbox', { name: 'SMS message' }).fill(investigationSms)

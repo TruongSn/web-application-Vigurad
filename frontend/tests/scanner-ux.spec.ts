@@ -1,6 +1,7 @@
 // SMISHX_BACKEND_TEST_ONLY — P8 requirements checklist for the SmishX Deep result, run against the fake backend.
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
+import { openTechnicalDetails } from './fixtures/technical'
 
 test.use({ baseURL: 'http://127.0.0.1:5174', viewport: { width: 1440, height: 900 } })
 const MOCK = 'http://127.0.0.1:8765'
@@ -14,7 +15,7 @@ async function open(page: Page) {
     const body = await (await page.request.get('http://127.0.0.1:8001/api/v1/engines')).json()
     return body.engines.find((engine: { engine_id: string }) => engine.engine_id === 'smishx-agent')?.ready
   }).toBe(true)
-  await page.goto('/scanner')
+  await page.goto('/scanner'); await openTechnicalDetails(page)
   await page.getByRole('tab', { name: 'Deep', exact: true }).click()
   await expect(page.getByTestId('model-picker')).toBeVisible()
 }
@@ -116,7 +117,7 @@ test('error job: coded caution state that keeps the collected evidence (R5)', as
 test('engine not ready: neutral state with text, never a verdict (R5)', async ({ page, request }) => {
   await request.post(`${MOCK}/__admin/mode/offline`)
   await page.waitForTimeout(1300)
-  await page.goto('/scanner')
+  await page.goto('/scanner'); await openTechnicalDetails(page)
   await page.getByRole('tab', { name: 'Deep', exact: true }).click()
   const state = page.getByTestId('availability-smishx-agent')
   await expect(state).toHaveAttribute('data-ready', 'false')
