@@ -22,7 +22,6 @@
 .engine-result[lang='en'] .verdict-banner { padding: 16px; border: 2px solid var(--tone); border-radius: var(--radius-panel); background: var(--tint); }
 .engine-result[lang='en'] .verdict-banner p { margin: 0; }
 .engine-result[lang='en'] .verdict-banner p + p { margin-top: 8px; }
-.engine-result[lang='en'] .verdict-banner :is(.result-label-caption, .result-label-gloss) { color: var(--text); }
 .engine-result[lang='en'] .verdict-banner .result-verdict { color: var(--tone); }
 .engine-result[lang='en'] .verdict-banner .result-source-chip { display: inline-block; padding: 0 8px; border: 1px dashed var(--text); border-radius: var(--radius-control); font-size: var(--size-caption); font-weight: 600; }
 .engine-result[lang='en'] .verdict-banner .result-partial { display: flex; align-items: center; gap: 8px; color: var(--risk-caution); font-weight: 600; }

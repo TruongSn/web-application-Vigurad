@@ -94,7 +94,7 @@ const vi = {
     title: 'Lưu ý từ engine', verbatim: (count: number) => `Nguyên văn từ engine (${count})`,
   },
   outcome: {
-    caption: 'Phân loại từ engine', captionAgent: 'Kết luận từ engine', noVerdict: 'Chưa có kết luận',
+    caption: 'Phân loại từ engine', noVerdict: 'Chưa có kết luận',
     labelRaw: 'Nhãn gốc của engine:', partial: 'Kết quả một phần', noPrediction: 'Engine không cung cấp prediction cho lần phân tích này.',
     brand: 'Thương hiệu bị mạo danh:', urls: 'URL model trích từ tin nhắn',
     urlsNote: 'Chỉ hiển thị dạng chữ, không phải liên kết bấm được. Không mở nếu chưa chắc chắn.',
@@ -203,7 +203,7 @@ const en: ScannerResultsCopy = {
     title: 'Engine notes', verbatim: (count: number) => `Verbatim from the engine (${count})`,
   },
   outcome: {
-    caption: 'Classification from the engine', captionAgent: 'Verdict from the engine', noVerdict: 'No verdict',
+    caption: 'Classification from the engine', noVerdict: 'No verdict',
     labelRaw: 'Original engine label:', partial: 'Partial result', noPrediction: 'The engine gave no prediction for this run.',
     brand: 'Brand impersonated:', urls: 'URLs the model extracted from the message',
     urlsNote: 'Shown as text only, not clickable links. Do not open them unless you are sure.',

@@ -213,15 +213,20 @@ type Success = Extract<Outcome, { status: 'completed' | 'partial' }>
 
 function ResponseDetails({ result, lang }: { result: AnalysisResult; lang: Lang }) {
   const o = resultsCopy[lang].outcome
-  return <Disclosure title={o.details}><dl className="result-metadata">
-    <div><dt>{o.engineVersion}</dt><dd>{result.engine_version}</dd></div>
+  // SmishX shows a friendly verdict, so the engine's own label is kept here as returned.
+  const rawLabel = result.engine_id === 'smishx-agent' ? result.prediction?.label : undefined
+  return <Disclosure title={o.details}>
+    {rawLabel && rawLabel !== smishxLabelName(rawLabel) && <p className="result-label-gloss">{o.labelRaw} <code>{rawLabel}</code></p>}
+    <dl className="result-metadata">
+      <div><dt>{o.engineVersion}</dt><dd>{result.engine_version}</dd></div>
     {result.provenance?.endpoint_host && <div><dt>{o.endpoint}</dt><dd>{result.provenance.endpoint_host}</dd></div>}
     {result.prediction && <div><dt>{o.taxonomy}</dt><dd>{result.prediction.taxonomy_version}</dd></div>}
-    <div><dt>{o.analysisId}</dt><dd>{result.analysis_id}</dd></div>
-    <div><dt>{o.latency}</dt><dd>{result.latency_ms.toLocaleString(locale(lang), { maximumFractionDigits: 2 })} ms</dd></div>
+      <div><dt>{o.analysisId}</dt><dd>{result.analysis_id}</dd></div>
+      <div><dt>{o.latency}</dt><dd>{result.latency_ms.toLocaleString(locale(lang), { maximumFractionDigits: 2 })} ms</dd></div>
     {result.explanation && <div><dt>{o.method}</dt><dd>{result.explanation.method}</dd></div>}
-    <div><dt>{o.steps}</dt><dd>{result.execution_trace.length}</dd></div>
-  </dl></Disclosure>
+      <div><dt>{o.steps}</dt><dd>{result.execution_trace.length}</dd></div>
+    </dl>
+  </Disclosure>
 }
 
 function Scores({ scores, lang }: { scores: Record<string, number> | null | undefined; lang: Lang }) {
@@ -264,10 +269,8 @@ function SmishxResult({ outcome, engine, onInvestigate, noticeShownFor }: { outc
   return <m.article className="engine-result" data-testid="result-smishx-agent" lang="en" initial={reduced ? false : { opacity: .7, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reduced ? 0 : motionTokens.duration.normal, ease: motionTokens.easing.out }}>
     <h3 className="result-engine-name">{engineName('smishx-agent')}</h3>
     <div className="verdict-banner" data-testid="verdict-banner" data-tone={tone}>
-      <p className="result-label-caption">{o.captionAgent}</p>
       {result.provenance?.source === 'recorded' && <p className="result-source-chip" data-testid="verdict-source">{t.provenance.recorded}</p>}
       <p className={`result-verdict ${css}`} data-label={label}><Icon size={28} aria-hidden="true" />{shownLabel ?? o.noVerdict}</p>
-      {label && label !== shownLabel && <p className="result-label-gloss">{o.labelRaw} <code>{label}</code></p>}
       {outcome.status === 'partial' && <p className="result-partial"><TriangleAlert size={14} aria-hidden="true" />{o.partial}</p>}
       {!result.prediction && <p>{o.noPrediction}</p>}
       {rich && result.prediction?.brand_impersonated && <p className="result-brand" data-testid="brand">{o.brand} <strong><bdi>{result.prediction.brand_impersonated}</bdi></strong></p>}

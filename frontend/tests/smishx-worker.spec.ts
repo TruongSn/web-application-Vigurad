@@ -43,6 +43,7 @@ test('TEST ONLY live result shows Live agent badge, model, non-comparability and
   await expect(badge).toContainText('Not comparable to the paper.')
   await expect(badge).not.toContainText('Recorded')
   await expect(page.locator('.result-verdict')).toHaveText('Phishing or spam')
+  await page.getByRole('button', { name: 'Response details' }).click()
   await expect(page.locator('.result-label-gloss')).toHaveText('Original engine label: phishing_or_spam')
   expect(body).toEqual({ engine_id: 'smishx-agent', text: sms })
   await page.getByRole('button', { name: 'Open Investigation' }).click()

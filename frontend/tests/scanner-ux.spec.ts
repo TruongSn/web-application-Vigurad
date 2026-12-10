@@ -37,8 +37,6 @@ for (const [scenario, tone] of [['completed', 'danger'], ['partial', 'danger']] 
     await expect(banner(page).locator('.result-verdict')).toHaveText('Phishing or spam')
     await expect(banner(page).locator('.result-verdict svg')).toHaveCount(1)  // icon + text, not colour alone
     await expect(banner(page).locator('.result-verdict')).toHaveCSS('font-size', '32px')  // the verdict leads the hierarchy
-    await expect(banner(page)).toContainText('Verdict from the engine')
-    await expect(banner(page)).toContainText('Original engine label: phishing_or_spam')
     await expect(banner(page)).toContainText('USPS')
     await expect(banner(page).getByTestId('brief-reason')).toContainText('3-day-old domain')
     await expect(page.getByTestId('advice')).toContainText('Do not respond')
@@ -60,6 +58,8 @@ for (const [scenario, tone] of [['completed', 'danger'], ['partial', 'danger']] 
     await provenance.getByText(/Deviations from the paper/).click()
     await expect(provenance).toContainText('not GPT-4o')
     await page.getByRole('button', { name: 'Response details' }).click()
+    await expect(result(page).locator('.result-label-gloss')).toBeVisible()
+    await expect(result(page).locator('.result-label-gloss')).toHaveText('Original engine label: phishing_or_spam')
     for (const text of ['1.0.0+1261e6a0b2c3', 'Analysis ID', '18,432 ms']) await expect(result(page)).toContainText(text)
 
     const evidenceToggle = page.getByRole('button', { name: /Show evidence \(4\)/ })
