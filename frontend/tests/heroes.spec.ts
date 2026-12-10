@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
+import { openTechnicalDetails } from './fixtures/technical'
 
 const concepts = [
   { kind: 'signal', name: 'Signal Field', letter: 'A' },
@@ -44,6 +45,7 @@ test('three distinct artworks share copy, respond to pointer, and keep CTA usabl
   await expect(page.getByTestId('hero-art')).toHaveAttribute('data-kind', 'liquid')
   await page.locator('.prototype-cta').click()
   await expect(page).toHaveURL(/\/scanner$/)
+  await openTechnicalDetails(page)
   await expect(page.getByText('Đã kết nối API v1')).toBeVisible()
   expect(errors).toEqual([])
 })
