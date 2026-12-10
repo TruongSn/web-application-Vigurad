@@ -16,12 +16,19 @@ import { useScanner } from './useScanner'
 import { prepareInvestigation } from '../investigation/context'
 import type { PublishEngines } from '../../components/layout/FooterEngines'
 import './scanner.css'
+import './smishx.css'
 
 // The sample messages are fictional SMS content (data), so they are shared; only their button names are translated.
 const sampleTexts = [
   'Ví dụ hư cấu: Chiều nay mình gặp nhau lúc 17 giờ ở thư viện nhé. Nếu đến muộn, mình sẽ nhắn lại.',
   'Ví dụ hư cấu: Cửa hàng Mây gửi bạn ưu đãi cho bộ sưu tập cuối tuần. Xem thông tin tại cua-hang.example.',
   'Ví dụ hư cấu: Tài khoản minh họa của bạn cần được xác minh ngay. Truy cập xac-minh.example để làm theo hướng dẫn. Đây là nội dung phục vụ kiểm thử giao diện.',
+]
+// Deep is the English SmishX workspace; hosts use reserved domains only.
+const deepSampleTexts = [
+  'Fictional example: See you at the library at 5 pm. I will text you if I am running late.',
+  'Fictional example: Cloud Shop has a weekend offer for you. Details at http://cloud-shop.example/weekend',
+  'Fictional example: Your parcel is held. Confirm the delivery fee now at http://parcel-check.test/pay or it will be returned.',
 ]
 
 export function Scanner() {
@@ -39,7 +46,7 @@ export function Scanner() {
   const t = scannerCopy[lang]
   const tv = scannerCopy.vi
   const te = scannerCopy.en
-  const samples = sampleTexts.map((text, index) => ({ name: t.sampleNames[index], text }))
+  const samples = (lang === 'en' ? deepSampleTexts : sampleTexts).map((text, index) => ({ name: t.sampleNames[index], text }))
   const invalid = touched && scanner.validation !== null
   const pending = analysis.status === 'pending'
   const progress = analysis.status === 'pending' ? analysis.progress : undefined
