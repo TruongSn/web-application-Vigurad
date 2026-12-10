@@ -261,14 +261,14 @@ test('a partial "legitimate" result is caution, not a green all-clear (U3)', asy
 })
 
 test('a replayed result says so inside the verdict banner (R4)', async ({ page }) => {
-  await reshape(page, job => { job.provenance!.source = 'recorded' })
+  await reshape(page, job => { job.provenance!.source = 'recorded'; job.provenance!.endpoint_host = 'llm.test' })
   await open(page)
   await run(page, 'completed')
   await expect(banner(page).getByTestId('verdict-source')).toHaveText('Recorded run')
 })
 
 test('a failed step is caution; red stays reserved for the verdict (U3)', async ({ page }) => {
-  await reshape(page, job => { job.execution_trace[0].status = 'failed' })
+  await reshape(page, job => { job.execution_trace[0].status = 'failed'; job.provenance!.endpoint_host = 'llm.test' })
   await open(page)
   await run(page, 'completed')
   await expect(banner(page).getByTestId('verdict-source')).toHaveCount(0)
