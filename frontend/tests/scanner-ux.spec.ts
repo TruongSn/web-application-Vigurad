@@ -237,7 +237,7 @@ test('contrast of text and state borders, and at most four type sizes (U4, U5)',
 })
 
 // The mock has no scenario for these three, so the finished job is reshaped on its way to the browser.
-type Job = { status: string; prediction: { label: string } | null; provenance: { source: string } | null; execution_trace: { status: string }[] }
+type Job = { status: string; prediction: { label: string } | null; provenance: { source: string; endpoint_host: string } | null; execution_trace: { status: string }[] }
 async function reshape(page: Page, change: (job: Job) => void) {
   await page.route('**/api/v1/analyses/*', async route => {
     if (route.request().method() !== 'GET') { await route.continue(); return }
