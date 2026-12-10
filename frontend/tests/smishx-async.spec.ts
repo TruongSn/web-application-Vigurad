@@ -287,7 +287,9 @@ test('footer never says ready when the engine is not, or when the API cannot be 
   await expect(footer(page)).toHaveText('SmishX Agent: Not ready')
   await page.route('**/api/v1/engines', route => route.abort())
   await page.reload()
-  await expect(footer(page)).toHaveText('Chưa kết nối được backend.')
+  await expect(footer(page)).toHaveText('Engine: chưa xác định (mất kết nối)')
+  // The footer must not repeat the Scanner's own sentences, or the page states the same thing twice.
+  await expect(page.getByText('Chưa kết nối được backend.', { exact: true })).toHaveCount(1)
 })
 
 test('a running job lists reported steps, marks the current one and dims the unreported ones', async ({ page }) => {
