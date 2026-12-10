@@ -272,5 +272,15 @@ test('a failed step is caution; red stays reserved for the verdict (U3)', async 
   await run(page, 'completed')
   await expect(banner(page).getByTestId('verdict-source')).toHaveCount(0)
   await page.getByRole('button', { name: /Execution trace/ }).click()
-  await expect(page.getByTestId('trace-list').locator('.trace-status.failed')).toHaveCSS('color', 'rgb(242, 200, 121)')
+  await expect(page.getByTestId('trace-list').locator('.trace-status.failed')).toHaveCSS('color', 'rgb(133, 80, 12)')
+})
+
+test('the result panel is light in both Deep and Quick; the site header stays navy', async ({ page }) => {
+  await open(page)
+  for (const tab of ['Deep', 'Quick']) {
+    await page.getByRole('tab', { name: tab, exact: true }).click()
+    await expect(results(page)).toHaveCSS('background-color', 'rgb(246, 249, 250)')
+    await expect(results(page)).toHaveCSS('color', 'rgb(24, 47, 57)')
+  }
+  await expect(page.locator('.site-header')).toHaveCSS('background-color', 'rgb(11, 29, 38)')
 })

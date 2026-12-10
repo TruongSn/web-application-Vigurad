@@ -1,12 +1,12 @@
 /* P8: SmishX (Deep) presentation. Every rule is scoped to English regions, so ViGuard keeps its own look.
    Risk tones reuse the palette's state colours; --tone is read by the banner, boxes and chips. */
-.scanner, .scanner [data-theme='dark'] {
+.scanner {
   --risk-danger: var(--scam); --risk-safe: var(--safe); --risk-caution: var(--advertisement); --risk-info: var(--brand); --risk-neutral: var(--muted);
 }
-.scanner [data-tone] { --tone: var(--risk-neutral); }
-.scanner [data-tone='danger'] { --tone: var(--risk-danger); }
-.scanner [data-tone='safe'] { --tone: var(--risk-safe); }
-.scanner [data-tone='caution'] { --tone: var(--risk-caution); }
+.scanner [data-tone] { --tone: var(--risk-neutral); --tint: #E8EDEF; }
+.scanner [data-tone='danger'] { --tone: var(--risk-danger); --tint: #F0E9EB; }
+.scanner [data-tone='safe'] { --tone: var(--risk-safe); --tint: #E5EDEB; }
+.scanner [data-tone='caution'] { --tone: var(--risk-caution); --tint: #EDECE7; }
 
 /* Four sizes: verdict, section title, body, caption. Spacing in steps of 8. */
 .scanner-results[lang='en'], .engine-result[lang='en'] { --size-display: 2rem; --size-title: var(--text-lead); --size-body: var(--text-small); --size-caption: .75rem; font-size: var(--size-body); }
@@ -19,7 +19,7 @@
 .scanner-results[lang='en'] :is(p, li), .engine-result[lang='en'] :is(p, li) { max-width: 70ch; }
 .scanner [lang='en'] svg { flex: 0 0 auto; }
 
-.engine-result[lang='en'] .verdict-banner { padding: 16px; border: 2px solid var(--tone); border-radius: var(--radius-panel); background: color-mix(in srgb, var(--tone) 12%, var(--bg)); }
+.engine-result[lang='en'] .verdict-banner { padding: 16px; border: 2px solid var(--tone); border-radius: var(--radius-panel); background: var(--tint); }
 .engine-result[lang='en'] .verdict-banner p { margin: 0; }
 .engine-result[lang='en'] .verdict-banner p + p { margin-top: 8px; }
 .engine-result[lang='en'] .verdict-banner :is(.result-label-caption, .result-label-gloss) { color: var(--text); }
@@ -41,7 +41,7 @@
 .engine-result[lang='en'] .motion-disclosure { margin-top: 16px; }
 
 /* Errors, limits and an engine that is not ready: a tinted box with an icon and words. */
-.scanner [lang='en'] .scanner-error, .scanner [lang='en'].scanner-availability[data-ready='false'] { padding: 16px; border: 2px solid var(--tone, var(--risk-neutral)); border-radius: var(--radius-panel); background: color-mix(in srgb, var(--tone, var(--risk-neutral)) 12%, var(--bg)); }
+.scanner [lang='en'] .scanner-error, .scanner [lang='en'].scanner-availability[data-ready='false'] { padding: 16px; border: 2px solid var(--tone, var(--risk-neutral)); border-radius: var(--radius-panel); background: var(--tint, #E8EDEF); }
 .scanner [lang='en'] .scanner-error > svg { color: var(--tone); }
 .scanner [lang='en'] .scanner-error :is(p, .result-source), .scanner [lang='en'].scanner-availability[data-ready='false'] :is(p, summary, .scanner-engine-state) { color: var(--text); }
 
@@ -70,7 +70,7 @@
 .scanner-input[lang='en'] .model-option { padding: 8px 12px; min-height: 44px; }
 .scanner-input[lang='en'] .model-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; min-width: 0; }
 .scanner-input[lang='en'] .model-meta { font-size: .75rem; color: var(--muted); }
-.scanner-input[lang='en'] .model-status { display: inline-flex; align-items: center; gap: 4px; color: var(--tone); background: color-mix(in srgb, var(--tone) 8%, var(--surface)); white-space: nowrap; }
+.scanner-input[lang='en'] .model-status { display: inline-flex; align-items: center; gap: 4px; color: var(--tone); background: var(--tint); white-space: nowrap; }
 .scanner-input[lang='en'] .model-row > .model-details { padding: 0 12px 0 40px; color: var(--muted); }
 .scanner-input[lang='en'] .model-row > .model-details p { margin: 4px 0 0; font-size: .75rem; }
 .scanner-input[lang='en'] .model-quota meter { display: block; width: min(12rem, 100%); height: 8px; margin-top: 4px; }
@@ -78,3 +78,8 @@
 @media (max-width: 780px) {
   .scanner :is(.scanner-input, .scanner-results, .scanner-mode-intro)[lang='en'] :is(button, summary), .scanner .engine-result[lang='en'] :is(button, summary) { min-height: 44px; align-content: center; }
 }
+
+/* Light result panel for both engines. Frame lines are soft; tone borders and controls keep their full strength. */
+.scanner-results { --bg: #F6F9FA; border-left: 1px solid color-mix(in srgb, var(--border) 45%, var(--bg)); }
+.scanner-results :is(.scanner-results-heading, .scanner-result-footnote, .motion-disclosure, .result-explanation, .result-urls, .result-warnings) { border-color: color-mix(in srgb, var(--border) 45%, var(--bg)); }
+.scanner-results :is(.evidence-data, .result-urls code, .result-source code) { background: #EDF1F2; color: var(--text); }

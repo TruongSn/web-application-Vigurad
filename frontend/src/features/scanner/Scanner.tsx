@@ -107,7 +107,7 @@ export function Scanner() {
           </m.button>{pending && <button type="button" className="scanner-text-button" onClick={scanner.cancel}>{progress?.length ? t.cancelAnalysis : t.stopWaiting}</button>}</div>
           <p className="scanner-submit-hint" id={`${fieldId}-submit-hint`}>{connection.status === 'checking' ? t.submitHint.checking : connection.status === 'disconnected' ? t.submitHint.disconnected : !scanner.canRun ? t.submitHint.notReady : mode === 'compare' && scanner.selected.some(engine => !engine.ready) ? t.submitHint.partial : t.submitHint.normal}</p>
         </form>
-        <section className="scanner-results" data-theme="dark" aria-labelledby={`${fieldId}-results`} aria-busy={pending} {...langProps(lang)}>
+        <section className="scanner-results" aria-labelledby={`${fieldId}-results`} aria-busy={pending} {...langProps(lang)}>
           <div className="scanner-results-body">
           <header className="scanner-results-heading"><h2 id={`${fieldId}-results`}>{t.resultsHeading}</h2><span>{mode === 'compare' ? t.twoEngines : engineName(selectedIds[0])}</span></header>
           <div className="scanner-result-content">
