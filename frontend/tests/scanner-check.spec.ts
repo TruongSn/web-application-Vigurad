@@ -45,6 +45,22 @@ test('one box, one button, no picker; the link leads to the technical page', asy
   await expect(page).toHaveURL(/\/scanner$/)
 })
 
+test('the free-tier line follows the default model data notice', async ({ page }) => {
+  await open(page)
+  const line = page.getByTestId('check-data-notice')
+  await expect(line).toHaveText('This service uses a free Google AI tier. Google may keep and use what you send.')
+  expect(await line.evaluate(node => parseFloat(getComputedStyle(node).fontSize))).toBeGreaterThanOrEqual(18)
+  await page.route('**/api/v1/engines', async route => {
+    const response = await route.fetch()
+    const body: { engines: { models?: { data_notice: string | null }[] | null }[] } = await response.json()
+    for (const engine of body.engines) for (const model of engine.models ?? []) model.data_notice = null
+    await route.fulfill({ response, json: body })
+  })
+  await page.reload()
+  await expect(check(page)).toHaveAttribute('aria-disabled', 'false')
+  await expect(line).toHaveCount(0)
+})
+
 test('offline is said in plain words with a way to retry', async ({ page }) => {
   await page.route('**/api/v1/health', route => route.abort())
   await page.goto('/check')

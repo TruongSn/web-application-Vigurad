@@ -7,6 +7,8 @@ export const checkCopy = {
   label: 'Your message',
   placeholder: 'Paste or type the message here',
   privacy: 'Your message is sent to an online service to be checked. Do not include passwords or codes.',
+  freeTier: (name: string) => `This service uses a free ${name} AI tier. ${name} may keep and use what you send.`,
+  inputsUsed: (name: string) => `${name} may keep and use what you send.`,
   recordedOnly: 'Only saved examples can be shown right now.',
   check: 'Check this message',
   again: 'Check another message',

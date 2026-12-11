@@ -74,6 +74,16 @@ function failureText(code: ApiError['code']): string {
   return t.failed.other
 }
 
+// Shown only when the model's own data notice says so. The provider's name comes from its id
+// ("google-ai-studio" reads as "Google").
+function noticeFor(model: { provider: string; data_notice: string | null } | undefined): string | null {
+  const notice = model?.data_notice
+  if (!model || !notice || !/free tier|may use (your )?inputs/i.test(notice)) return null
+  const first = model.provider.split(/[-_ ]/)[0]
+  const name = first.charAt(0).toUpperCase() + first.slice(1)
+  return /free tier/i.test(notice) ? t.freeTier(name) : t.inputsUsed(name)
+}
+
 type View = { tone: Tone; title: string; reason: string; advice: string[]; partial?: boolean; source?: 'live' | 'recorded' }
 
 function viewFor(analysis: Scanner['analysis']): View | null {
@@ -107,6 +117,7 @@ export default function CheckPage() {
   const view = viewFor(analysis)
   const Icon = toneIcons[view?.tone ?? 'failed']
   const SourceIcon = sourceIcons[view?.source ?? 'live']
+  const dataNotice = smishx?.mode === 'recorded' ? null : noticeFor(smishx?.models?.find(item => item.model_id === scanner.model))
 
   return <div className="simple section-space" lang="en" data-testid="check-page">
     <header><h1>{t.title}</h1><p>{t.subtitle}</p></header>
@@ -119,10 +130,11 @@ export default function CheckPage() {
     }}>
       <label htmlFor={id}>{t.label}</label>
       <textarea ref={input} id={id} name="sms" required autoComplete="off" spellCheck={false} dir="auto" placeholder={t.placeholder}
-        value={text} aria-invalid={error !== ''} aria-describedby={`${id}-privacy${error ? ` ${id}-error` : ''}`}
+        value={text} aria-invalid={error !== ''} aria-describedby={`${id}-privacy${dataNotice ? ` ${id}-notice` : ''}${error ? ` ${id}-error` : ''}`}
         onChange={event => scanner.changeText(event.target.value)} />
       <p className="simple-error" id={`${id}-error`} aria-live="polite">{error}</p>
       <p id={`${id}-privacy`}>{smishx?.mode === 'recorded' ? t.recordedOnly : t.privacy}</p>
+      {dataNotice && <p id={`${id}-notice`} data-testid="check-data-notice">{dataNotice}</p>}
       <button type="submit" className="simple-button" aria-disabled={pending || !scanner.canRun}>{t.check}</button>
     </form>
     {service && !pending && <div className="simple-card" data-testid="simple-service">
