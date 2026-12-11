@@ -48,7 +48,7 @@ test('one box, one button, no picker; the link leads to the technical page', asy
 test('the free-tier line follows the default model data notice', async ({ page }) => {
   await open(page)
   const line = page.getByTestId('check-data-notice')
-  await expect(line).toHaveText('This service uses a free Google AI tier. Google may keep and use what you send.')
+  await expect(line).toHaveText('This service uses a free Google AI tier. Google may use what you send to improve its products.')
   expect(await line.evaluate(node => parseFloat(getComputedStyle(node).fontSize))).toBeGreaterThanOrEqual(18)
   await page.route('**/api/v1/engines', async route => {
     const response = await route.fetch()
