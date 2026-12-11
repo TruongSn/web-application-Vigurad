@@ -25,9 +25,9 @@ const clientCodes: string[] = ['NETWORK_ERROR', 'TIMEOUT', 'CANCELLED', 'INVALID
 const neutralCodes: string[] = ['MODEL_NOT_READY', 'NOT_FOUND', 'CANCELLED']
 
 const stepIcons = { completed: Check, failed: X, skipped: Minus, timeout: Clock, current: LoaderCircle, unreported: CircleDashed }
-function StepStatus({ state, label }: { state: keyof typeof stepIcons; label: string }) {
+function StepStatus({ state, label, base = 'trace-status' }: { state: keyof typeof stepIcons; label: string; base?: 'trace-status' | 'plain-status' }) {
   const Icon = stepIcons[state]
-  return <span className={`trace-status ${state}`}><Icon size={14} aria-hidden="true" />{label}</span>
+  return <span className={`${base} ${state}`}><Icon size={14} aria-hidden="true" />{label}</span>
 }
 
 // `lang` is the language of the engine whose message this is; shared/top-level errors stay Vietnamese.
@@ -265,7 +265,7 @@ function PlainSteps({ steps }: { steps: AnalysisResult['execution_trace'] }) {
   if (!steps.length) return null
   return <div className="plain-section" data-testid="plain-steps"><h4>{plainCopy.checked}</h4>
     <ol>{steps.map((step, index) => <li key={index}>
-      <span>{Object.hasOwn(plainCopy.steps, step.name) ? plainCopy.steps[step.name] : <bdi>{step.name}</bdi>}</span> <StepStatus state={step.status} label={resultsCopy.en.traceStatus[step.status]} />
+      <span>{Object.hasOwn(plainCopy.steps, step.name) ? plainCopy.steps[step.name] : <bdi>{step.name}</bdi>}</span> <StepStatus base="plain-status" state={step.status} label={resultsCopy.en.traceStatus[step.status]} />
     </li>)}</ol>
   </div>
 }

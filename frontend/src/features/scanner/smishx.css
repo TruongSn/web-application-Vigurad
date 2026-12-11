@@ -54,6 +54,9 @@
 .engine-result.smishx-result .plain-section ul { list-style: disc; }
 .engine-result.smishx-result .plain-section ol { list-style: decimal; padding-left: 24px; margin-bottom: 0; }
 .engine-result.smishx-result .technical-details { border-top: 1px solid var(--border); }
+.engine-result.smishx-result .plain-status { display: inline-flex; align-items: center; gap: 4px; padding: 0 8px; border: 1px solid currentColor; border-radius: 4px; font-weight: 700; }
+.engine-result.smishx-result .plain-status.skipped { border-style: dashed; }
+.engine-result.smishx-result .plain-status:is(.failed, .timeout) { border-width: 2px; }
 
 /* Errors, limits and an engine that is not ready: a tinted box with an icon and words. */
 .scanner [lang='en'] .scanner-error, .scanner [lang='en'].scanner-availability[data-ready='false'] { padding: 16px; border: 2px solid var(--tone, var(--risk-neutral)); border-radius: var(--radius-panel); background: var(--tint, #E8EDEF); }

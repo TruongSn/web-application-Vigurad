@@ -50,6 +50,7 @@ for (const [scenario, tone] of [['completed', 'danger'], ['partial', 'danger']] 
     // U1: the answer fits in one screenful of the result, with nothing expanded.
     for (const [width, height] of [[1440, 900], [390, 844]]) {
       await page.setViewportSize({ width, height })
+      await page.evaluate(() => scrollTo(0, 0))  // measure the unscrolled layout: the sticky result body follows the scroll
       const top = (await results(page).boundingBox())!.y
       const advice = (await page.getByTestId('advice').boundingBox())!
       expect(advice.y + advice.height - top).toBeLessThanOrEqual(height)
